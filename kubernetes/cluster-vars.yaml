@@ -13,6 +13,11 @@ data:
   LOCAL_DOMAIN: "local.solonsstuff.com"
   REMOTE_DOMAIN: "solonsstuff.com"
 
+  # LiteLLM name and window of the model loaded on the DGX Sparks. Only one fits, and the engine answers any model name
+  # with whichever is loaded, so change these when switching it. Tandoor's AI provider row (id 34) is changed by hand.
+  SPARK_MODEL: inkling-2-small
+  SPARK_MODEL_CONTEXT: "524288"
+
   # Ips for services
   TRUENAS_IP: 192.168.1.152
   GATEWAY_EXTERNAL_IP: 192.168.5.161

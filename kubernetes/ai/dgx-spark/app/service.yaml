@@ -1,5 +1,5 @@
 ---
-# GLM-5.3 Flash on the DGX Spark head, which runs outside the cluster, so the
+# The model on the DGX Spark head, which runs outside the cluster, so the
 # Service has no selector and its endpoint is set by hand below. In-cluster
 # only: tailnet clients go through LiteLLM (kubernetes/ai/litellm), because the
 # engine has no API key.

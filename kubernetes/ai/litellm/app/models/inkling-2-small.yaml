@@ -13,6 +13,10 @@ spec:
     apiKeyRef:
       name: litellm-secret
       key: DGX_SPARK_API_KEY
+    # The engine fails these requests with StructuresUnsupported.
+    additional:
+      additional_drop_params:
+        - response_format
   info:
     mode: chat
     maxInputTokens: 524288

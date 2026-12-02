@@ -31,7 +31,7 @@ spec:
   runtime: llamacpp
   mode: embedding
   # Needs llama.cpp with gemma-embedding2 support (ggml-org/llama.cpp#30054).
-  image: ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:4e6f259ed676341a95570fec504ca9d7402ae3fd265c3470afe7f7261112d0bb
+  image: ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:748b8561f64c23e7314af553d51d072831822e4856c75abac3647e5988fdb366
   replicas: 1
   # 8192 tokens per slot, the model's native context.
   contextSize: 16384

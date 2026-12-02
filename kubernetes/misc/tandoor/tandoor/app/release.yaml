@@ -50,7 +50,7 @@ spec:
                             tag: 2.7.9@sha256:a131a8a43fa3811c1e5127f73059c95324c0fd6208564f29f2109fd5b2b84424
                         env:
                             TZ: ${TZ}
-                            # GLM-5.3 Flash via LiteLLM (key tandoor-key); resources/sitecustomize.py adds the reasoning_effort it needs.
+                            # The DGX Sparks model via LiteLLM (key tandoor-key); resources/sitecustomize.py adds the reasoning_effort it needs.
                             AI_ALLOWED_URLS: http://litellm.ai.svc.cluster.local:4000/v1
                             PYTHONPATH: /config/python
                             # AI imports run inside the request, and the default 30 s kills them when the Sparks are busy.

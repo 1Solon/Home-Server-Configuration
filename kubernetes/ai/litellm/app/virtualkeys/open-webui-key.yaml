@@ -10,4 +10,4 @@ spec:
   # Cluster apps share the LiteLLM user "cluster" (created once with /user/new).
   userID: cluster
   models:
-    - glm-5.3-flash
+    - ${SPARK_MODEL}

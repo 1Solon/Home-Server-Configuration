@@ -2,8 +2,8 @@
 group_sessions_per_user: true
 model:
   provider: litellm
-  default: glm-5.3-flash
-# GLM-5.3 Flash on the two DGX Sparks via LiteLLM (key hermes-key), falling back to the same model hosted on
+  default: ${SPARK_MODEL}
+# The model on the two DGX Sparks via LiteLLM (key hermes-key), falling back to GLM-5.3 Flash hosted on
 # OpenCode Go (OPENCODE_GO_API_KEY) when the Sparks or LiteLLM are down.
 fallback_providers:
   - provider: opencode-go
@@ -13,22 +13,22 @@ providers:
     name: LiteLLM
     base_url: http://litellm.ai.svc.cluster.local:4000/v1
     key_env: LITELLM_API_KEY
-    default_model: glm-5.3-flash
-    context_length: 1048576
+    default_model: ${SPARK_MODEL}
+    context_length: ${SPARK_MODEL_CONTEXT}
     models:
-      glm-5.3-flash:
+      ${SPARK_MODEL}:
         supports_vision: true
 # A task pinned to a provider ignores fallback_providers and needs its own chain.
 auxiliary:
   vision:
     provider: litellm
-    model: glm-5.3-flash
+    model: ${SPARK_MODEL}
     fallback_chain: &auxFallback
       - provider: opencode-go
         model: glm-5.3-flash
   curator:
     provider: litellm
-    model: glm-5.3-flash
+    model: ${SPARK_MODEL}
     fallback_chain: *auxFallback
 image_gen:
   provider: openai
@@ -74,7 +74,7 @@ terminal:
     - /opt/terminal/profile.sh
 memory:
   provider: mnemosyne
-  # Both files go into every system prompt; on a 1M window behind the prompt cache this size is cheap. Both hit their
+  # Both files go into every system prompt; on a 512k window behind the prompt cache this size is cheap. Both hit their
   # caps on 2026-11-07 (memory 3,659/4,000, refusing writes; user 1,290/1,375).
   memory_char_limit: 8000
   user_char_limit: 3000
@@ -85,8 +85,7 @@ approvals:
   destructive_slash_confirm: false
 compression:
   enabled: true
-  # The default 50% of the 1M window is ~524k. The Sparks share one ~1.09M-token window across 8 streams, and a
-  # cache miss at 500k is ~5 min of prefill (~1,750 tok/s), so compress well before that.
+  # A prompt cache miss near the window is ~5 min of prefill (~1,500 tok/s on Inkling), so compress well before that.
   threshold_tokens: 262144
   codex_gpt55_autoraise: false
   codex_gpt55_autoraise_notice: false
@@ -99,7 +98,7 @@ agent:
   # GLM's template only knows low and high; anything else, or no effort, thinks at Max, which loops on this quant.
   reasoning_effort: high
   # auto turns images into text descriptions whenever auxiliary.vision is set, so the main model never sees them.
-  # native hands them to GLM directly; set it back to auto before /model to a text-only model.
+  # native hands them to the model directly; set it back to auto before /model to a text-only model.
   image_input_mode: native
 streaming:
   enabled: true

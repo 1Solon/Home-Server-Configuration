@@ -41,7 +41,7 @@ spec:
           app:
             image: &firecrawlImage
               repository: ghcr.io/firecrawl/firecrawl
-              tag: 2.11.892@sha256:ef3c128b37e933637882335249c28f201c19568eb13bc03a30f5d2673b5e22bd
+              tag: 2.11.895@sha256:aba6ec50d568fb7f2960990fad4d881ce7b7093a7076df545675b0ac9e99c785
             command:
               - node
               - --max-old-space-size=6144

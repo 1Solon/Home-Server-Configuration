@@ -1,0 +1,19 @@
+---
+# Plain HTTP on the tailnet; OpenCode fetches /.well-known/opencode here, while
+# actual chat requests still go directly to http://litellm/v1.
+apiVersion: v1
+kind: Service
+metadata:
+  name: litellm-opencode-provider-tailscale
+  annotations:
+    tailscale.com/hostname: opencode-provider
+spec:
+  type: LoadBalancer
+  loadBalancerClass: tailscale
+  selector:
+    app: litellm-opencode-provider
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP

@@ -1,0 +1,88 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: litellm-opencode-provider
+  labels:
+    app: litellm-opencode-provider
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: litellm-opencode-provider
+  template:
+    metadata:
+      labels:
+        app: litellm-opencode-provider
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: server
+          image: docker.io/library/python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e
+          command:
+            - python3
+            - /app/server.py
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: PORT
+              value: "8080"
+            - name: LITELLM_URL
+              value: http://litellm.ai.svc.cluster.local:4000
+            - name: LITELLM_PUBLIC_BASE_URL
+              value: http://litellm/v1
+            - name: SPARK_URL
+              value: http://dgx-spark.ai.svc.cluster.local:8888
+            - name: PROVIDER_ID
+              value: solon
+            - name: PROVIDER_NAME
+              value: Saul's Homelab
+            - name: KEY_ENV_VAR
+              value: SOLON_LITELLM_KEY
+            # Used when a user keeps their LiteLLM key in opencode.json instead
+            # of setting SOLON_LITELLM_KEY in their environment. Using a guest
+            # key keeps the default list restricted to guest-safe models.
+            - name: FALLBACK_LITELLM_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: litellm-avrils-key
+                  key: key
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: script
+              mountPath: /app/server.py
+              subPath: server.py
+              readOnly: true
+      volumes:
+        - name: script
+          configMap:
+            name: litellm-opencode-provider

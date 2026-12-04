@@ -16,3 +16,4 @@ resources:
   - ./models/glm-5.3-flash.yaml
   - ./models/inkling-2-small.yaml
   - ./models/claude.yaml
+  - ./opencode-provider

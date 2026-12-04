@@ -45,6 +45,27 @@ spec:
               value: Saul's Homelab
             - name: KEY_ENV_VAR
               value: SOLON_LITELLM_KEY
+            - name: OIDC_AUTHORIZE_URL
+              value: https://sso.${REMOTE_DOMAIN}/application/o/authorize/
+            - name: OIDC_TOKEN_URL
+              value: https://sso.${REMOTE_DOMAIN}/application/o/token/
+            - name: OIDC_USERINFO_URL
+              value: https://sso.${REMOTE_DOMAIN}/application/o/userinfo/
+            - name: OIDC_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: litellm-secret
+                  key: GENERIC_CLIENT_ID
+            - name: OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: litellm-secret
+                  key: GENERIC_CLIENT_SECRET
+            - name: LITELLM_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: litellm-secret
+                  key: LITELLM_MASTER_KEY
           livenessProbe:
             httpGet:
               path: /healthz

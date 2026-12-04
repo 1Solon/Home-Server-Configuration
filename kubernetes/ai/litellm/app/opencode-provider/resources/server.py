@@ -1,31 +1,121 @@
-"""Serves OpenCode's /.well-known/opencode manifest and a live model catalog.
+"""Serves OpenCode's /.well-known/opencode manifest, Authentik login, and a live model catalog.
 
-When OpenCode starts up, it fetches /.well-known/opencode, then requests
-/config.json with the user's LiteLLM key. We ask LiteLLM which models that key
-can use, check the DGX Sparks to see which local model is actually loaded right
-now, and return a ready-to-use OpenCode provider block.
+When a user runs `opencode auth login https://llm.<domain>`, OpenCode runs
+`curl -fsSNv https://llm.<domain>/auth/start`. That endpoint prints a one-time
+sign-in URL in the response headers and holds the connection open until the
+user signs in with Authentik in their browser. Once authenticated, we match the
+Authentik user to their LiteLLM account, mint a virtual key under that user,
+and send it back to OpenCode's credential store.
+
+On every OpenCode launch after that, OpenCode sends its stored key to
+/config.json, which queries LiteLLM /model/info and the DGX Sparks' /v1/models
+to build an up-to-date provider block with only the user's allowed models and
+whichever local model is currently loaded on the Sparks.
 """
 
+from dataclasses import dataclass, field
+import html
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import hmac
 import json
 import os
 import re
+import secrets
 import ssl
+import threading
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 PORT = int(os.environ.get("PORT", "8080"))
 LITELLM_URL = os.environ.get("LITELLM_URL", "http://litellm.ai.svc.cluster.local:4000").rstrip("/")
-LITELLM_PUBLIC_BASE_URL = os.environ.get("LITELLM_PUBLIC_BASE_URL", "http://litellm/v1").rstrip("/")
+LITELLM_PUBLIC_BASE_URL = os.environ.get("LITELLM_PUBLIC_BASE_URL", "https://llm.solonsstuff.com/v1").rstrip("/")
+LITELLM_MASTER_KEY = os.environ.get("LITELLM_MASTER_KEY", "").strip()
 SPARK_URL = os.environ.get("SPARK_URL", "http://dgx-spark.ai.svc.cluster.local:8888").rstrip("/")
 SPARK_API_BASE_MATCH = os.environ.get("SPARK_API_BASE_MATCH", "dgx-spark")
 PROVIDER_ID = os.environ.get("PROVIDER_ID", "solon")
 PROVIDER_NAME = os.environ.get("PROVIDER_NAME", "Saul's Homelab")
 KEY_ENV_VAR = os.environ.get("KEY_ENV_VAR", "SOLON_LITELLM_KEY")
+
+OIDC_AUTHORIZE_URL = os.environ.get("OIDC_AUTHORIZE_URL", "").strip()
+OIDC_TOKEN_URL = os.environ.get("OIDC_TOKEN_URL", "").strip()
+OIDC_USERINFO_URL = os.environ.get("OIDC_USERINFO_URL", "").strip()
+OIDC_CLIENT_ID = os.environ.get("OIDC_CLIENT_ID", "").strip()
+OIDC_CLIENT_SECRET = os.environ.get("OIDC_CLIENT_SECRET", "").strip()
+
 INSECURE_TLS = os.environ.get("INSECURE_TLS", "false").lower() == "true"
 
 DEFAULT_SPARK_OUTPUT_LIMIT = 32768
 DEFAULT_CLOUD_OUTPUT_LIMIT = 16384
+LOGIN_TTL_SECONDS = 300
+MAX_PENDING_LOGINS = 50
+
+
+@dataclass
+class PendingLogin:
+    login_id: str
+    state: str
+    origin: str
+    expires_at: float
+    event: threading.Event = field(default_factory=threading.Event)
+    api_key: str | None = None
+    error: str | None = None
+
+
+_login_lock = threading.Lock()
+_logins_by_id: dict[str, PendingLogin] = {}
+_logins_by_state: dict[str, PendingLogin] = {}
+
+
+def _prune_expired_logins_locked(now: float):
+    expired_ids = [lid for lid, s in _logins_by_id.items() if s.expires_at <= now]
+    for lid in expired_ids:
+        sess = _logins_by_id.pop(lid, None)
+        if sess:
+            _logins_by_state.pop(sess.state, None)
+            sess.event.set()
+
+
+def create_pending_login(origin: str) -> PendingLogin | None:
+    now = time.monotonic()
+    with _login_lock:
+        _prune_expired_logins_locked(now)
+        if len(_logins_by_id) >= MAX_PENDING_LOGINS:
+            return None
+        sess = PendingLogin(
+            login_id=secrets.token_urlsafe(12),
+            state=secrets.token_urlsafe(24),
+            origin=origin,
+            expires_at=now + LOGIN_TTL_SECONDS,
+        )
+        _logins_by_id[sess.login_id] = sess
+        _logins_by_state[sess.state] = sess
+        return sess
+
+
+def get_pending_login(login_id: str) -> PendingLogin | None:
+    now = time.monotonic()
+    with _login_lock:
+        _prune_expired_logins_locked(now)
+        return _logins_by_id.get(login_id)
+
+
+def pop_login_by_state(state: str) -> PendingLogin | None:
+    now = time.monotonic()
+    with _login_lock:
+        _prune_expired_logins_locked(now)
+        for stored_state, sess in list(_logins_by_state.items()):
+            if hmac.compare_digest(stored_state, state):
+                _logins_by_state.pop(stored_state, None)
+                return sess
+        return None
+
+
+def remove_pending_login(sess: PendingLogin):
+    with _login_lock:
+        _logins_by_id.pop(sess.login_id, None)
+        _logins_by_state.pop(sess.state, None)
 
 
 def _ssl_context():
@@ -34,8 +124,13 @@ def _ssl_context():
     return None
 
 
-def fetch_json(url: str, headers: dict[str, str] | None = None, timeout: float = 5.0):
-    req = urllib.request.Request(url, headers=headers or {})
+def fetch_json(
+    url: str,
+    headers: dict[str, str] | None = None,
+    data: bytes | None = None,
+    timeout: float = 5.0,
+):
+    req = urllib.request.Request(url, data=data, headers=headers or {})
     with urllib.request.urlopen(req, timeout=timeout, context=_ssl_context()) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
@@ -54,6 +149,54 @@ def get_loaded_spark_models() -> dict[str, dict]:
         if model_id:
             loaded[model_id.lower()] = item
     return loaded
+
+
+def find_litellm_user(authentik_username: str) -> dict | None:
+    """Match an Authentik username to an existing LiteLLM user."""
+    resp = fetch_json(
+        f"{LITELLM_URL}/user/list?page_size=100",
+        headers={"Authorization": f"Bearer {LITELLM_MASTER_KEY}"},
+        timeout=5.0,
+    )
+    target = authentik_username.strip().lower()
+    for user in resp.get("users") or []:
+        sso_id = str(user.get("sso_user_id") or "").strip().lower()
+        user_id = str(user.get("user_id") or "").strip().lower()
+        if sso_id and sso_id == target:
+            return user
+        if user_id and user_id == target:
+            return user
+    return None
+
+
+def mint_litellm_key(user: dict, authentik_username: str) -> str:
+    """Create a per-login LiteLLM virtual key tied to the user's account."""
+    user_id = user["user_id"]
+    payload: dict = {
+        "user_id": user_id,
+        "key_alias": f"opencode-{user_id}-{secrets.token_hex(3)}",
+        "metadata": {
+            "created_by": "litellm-opencode-provider",
+            "authentik_user": authentik_username,
+        },
+    }
+    allowed_models = user.get("models") or []
+    if allowed_models:
+        payload["models"] = allowed_models
+
+    resp = fetch_json(
+        f"{LITELLM_URL}/key/generate",
+        headers={
+            "Authorization": f"Bearer {LITELLM_MASTER_KEY}",
+            "Content-Type": "application/json",
+        },
+        data=json.dumps(payload).encode("utf-8"),
+        timeout=5.0,
+    )
+    key = str(resp.get("key") or "").strip()
+    if not key.startswith("sk-"):
+        raise RuntimeError("LiteLLM did not return a virtual key")
+    return key
 
 
 def format_display_name(model_name: str, is_spark: bool) -> str:
@@ -94,12 +237,11 @@ def build_models(litellm_items: list[dict], spark_models: dict[str, dict]) -> di
         upstream_id = upstream_model.split("/", 1)[-1].strip().lower()
 
         spark_entry = None
-        if is_spark:
-            if spark_models:
-                spark_entry = spark_models.get(upstream_id) or spark_models.get(model_name.lower())
-                if spark_entry is None:
-                    # Only one model fits on the Sparks at a time, so hide the unloaded ones.
-                    continue
+        if is_spark and spark_models:
+            spark_entry = spark_models.get(upstream_id) or spark_models.get(model_name.lower())
+            if spark_entry is None:
+                # Only one model fits on the Sparks at a time, so hide the unloaded ones.
+                continue
 
         context_limit = None
         if spark_entry:
@@ -123,7 +265,7 @@ def build_models(litellm_items: list[dict], spark_models: dict[str, dict]) -> di
         vision = bool(spark_caps.get("vision") if spark_entry else info.get("supports_vision", False))
         reasoning = bool(spark_caps.get("reasoning") if spark_entry else info.get("supports_reasoning", False))
 
-        entry: dict = {
+        models[model_name] = {
             "name": format_display_name(model_name, is_spark),
             "tool_call": tool_call,
             "reasoning": reasoning,
@@ -137,14 +279,14 @@ def build_models(litellm_items: list[dict], spark_models: dict[str, dict]) -> di
                 "output": int(output_limit),
             },
         }
-        models[model_name] = entry
 
     return models
 
 
 class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
     def log_message(self, fmt, *args):
-        # Keep container logs concise; skip health-check noise.
         if self.path == "/healthz":
             return
         super().log_message(fmt, *args)
@@ -158,13 +300,164 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _send_html(self, status: int, title: str, message: str):
+        body = (
+            "<!doctype html><html><head><meta charset='utf-8'>"
+            f"<title>{html.escape(title)}</title>"
+            "<style>body{font-family:system-ui,sans-serif;max-width:34rem;margin:4rem auto;padding:0 1rem;line-height:1.5}</style>"
+            f"</head><body><h1>{html.escape(title)}</h1><p>{html.escape(message)}</p></body></html>"
+        ).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def _request_origin(self) -> str:
         proto = self.headers.get("X-Forwarded-Proto", "http").split(",")[0].strip()
         host = self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or f"127.0.0.1:{PORT}"
         return f"{proto}://{host}"
 
+    def _write_chunk(self, data: bytes):
+        if data:
+            self.wfile.write(f"{len(data):x}\r\n".encode("ascii") + data + b"\r\n")
+            self.wfile.flush()
+
+    def _handle_auth_start(self):
+        if not (OIDC_AUTHORIZE_URL and OIDC_TOKEN_URL and OIDC_USERINFO_URL and OIDC_CLIENT_ID and OIDC_CLIENT_SECRET and LITELLM_MASTER_KEY):
+            self._send_json(503, {"error": "Browser login is not configured"})
+            return
+
+        origin = self._request_origin()
+        sess = create_pending_login(origin)
+        if sess is None:
+            self._send_json(429, {"error": "Too many pending logins; try again shortly"})
+            return
+
+        sign_in_url = f"{origin}/auth/login/{sess.login_id}"
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Accel-Buffering", "no")
+            self.send_header("X-Sign-In-URL", sign_in_url)
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            # Flush a leading space so reverse proxies send the X-Sign-In-URL header right away.
+            # OpenCode trims whitespace from the command output before saving the key.
+            self._write_chunk(b" ")
+
+            completed = sess.event.wait(timeout=LOGIN_TTL_SECONDS)
+            if completed and sess.api_key:
+                self._write_chunk(f"{sess.api_key}\n".encode("utf-8"))
+            self.wfile.write(b"0\r\n\r\n")
+            self.wfile.flush()
+        except BrokenPipeError:
+            pass
+        finally:
+            remove_pending_login(sess)
+
+    def _handle_auth_login(self, login_id: str):
+        sess = get_pending_login(login_id)
+        if sess is None:
+            self._send_html(404, "Login expired", "This sign-in link has expired. Run `opencode auth login` again.")
+            return
+
+        params = urllib.parse.urlencode(
+            {
+                "response_type": "code",
+                "client_id": OIDC_CLIENT_ID,
+                "redirect_uri": f"{sess.origin}/auth/callback",
+                "scope": "openid email profile",
+                "state": sess.state,
+            }
+        )
+        location = f"{OIDC_AUTHORIZE_URL}?{params}"
+        self.send_response(302)
+        self.send_header("Location", location)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def _handle_auth_callback(self, query: dict[str, list[str]]):
+        state = (query.get("state") or [""])[0]
+        code = (query.get("code") or [""])[0]
+        oidc_error = (query.get("error") or [""])[0]
+
+        sess = pop_login_by_state(state) if state else None
+        if sess is None:
+            self._send_html(400, "Invalid login", "This sign-in request is invalid or has already been used.")
+            return
+
+        if oidc_error or not code:
+            sess.error = oidc_error or "Missing authorization code"
+            sess.event.set()
+            self._send_html(400, "Sign-in cancelled", f"Authentication did not complete ({sess.error}).")
+            return
+
+        try:
+            token_body = urllib.parse.urlencode(
+                {
+                    "grant_type": "authorization_code",
+                    "code": code,
+                    "redirect_uri": f"{sess.origin}/auth/callback",
+                    "client_id": OIDC_CLIENT_ID,
+                    "client_secret": OIDC_CLIENT_SECRET,
+                }
+            ).encode("utf-8")
+            token_resp = fetch_json(
+                OIDC_TOKEN_URL,
+                headers={"Content-Type": "application/x-www-form-urlencoded"},
+                data=token_body,
+                timeout=10.0,
+            )
+            access_token = token_resp.get("access_token")
+            if not access_token:
+                raise RuntimeError("Authentik did not return an access token")
+
+            userinfo = fetch_json(
+                OIDC_USERINFO_URL,
+                headers={"Authorization": f"Bearer {access_token}"},
+                timeout=10.0,
+            )
+            username = str(
+                userinfo.get("preferred_username")
+                or userinfo.get("username")
+                or userinfo.get("nickname")
+                or ""
+            ).strip()
+            if not username:
+                raise RuntimeError("Authentik profile did not include a username")
+
+            user = find_litellm_user(username)
+            if user is None:
+                sess.error = f"No LiteLLM account for {username}"
+                sess.event.set()
+                self._send_html(
+                    403,
+                    "No LiteLLM account",
+                    f"Signed in as {username}, but no matching LiteLLM user account was found.",
+                )
+                return
+
+            sess.api_key = mint_litellm_key(user, username)
+            sess.event.set()
+            self._send_html(
+                200,
+                "Signed in to OpenCode",
+                f"Signed in as {user['user_id']}. You can close this tab and return to OpenCode.",
+            )
+        except Exception as err:
+            sess.error = str(err)
+            sess.event.set()
+            self._send_html(502, "Sign-in failed", f"Could not finish sign-in: {err}")
+
     def do_GET(self):
-        if self.path == "/healthz":
+        parsed = urllib.parse.urlsplit(self.path)
+        path = parsed.path
+
+        if path == "/healthz":
             body = b"ok\n"
             self.send_response(200)
             self.send_header("Content-Type", "text/plain")
@@ -173,18 +466,18 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
             return
 
-        if self.path == "/.well-known/opencode":
-            # OpenCode requires an auth.command that prints a non-empty string.
-            # Using `opencode --version` works on Windows, macOS and Linux without
-            # any extra tools, while the user's real LiteLLM key comes from their
-            # SOLON_LITELLM_KEY environment variable.
+        if path == "/.well-known/opencode":
+            origin = self._request_origin()
+            # curl is built into Windows 10/11, macOS, and Linux. With -v, curl prints
+            # the X-Sign-In-URL response header to stderr (which OpenCode displays live)
+            # while holding stdout open until the browser sign-in completes.
             manifest = {
                 "auth": {
-                    "command": ["opencode", "--version"],
-                    "env": "_SOLON_WELLKNOWN",
+                    "command": ["curl", "-fsSNv", f"{origin}/auth/start"],
+                    "env": KEY_ENV_VAR,
                 },
                 "remote_config": {
-                    "url": f"{self._request_origin()}/config.json",
+                    "url": f"{origin}/config.json",
                     "headers": {
                         "Authorization": f"Bearer {{env:{KEY_ENV_VAR}}}",
                     },
@@ -193,7 +486,20 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(200, manifest)
             return
 
-        if self.path == "/config.json":
+        if path == "/auth/start":
+            self._handle_auth_start()
+            return
+
+        if path.startswith("/auth/login/"):
+            login_id = path[len("/auth/login/"):].strip("/")
+            self._handle_auth_login(login_id)
+            return
+
+        if path == "/auth/callback":
+            self._handle_auth_callback(urllib.parse.parse_qs(parsed.query))
+            return
+
+        if path == "/config.json":
             auth_header = self.headers.get("Authorization", "")
             token = ""
             if auth_header.lower().startswith("bearer "):
@@ -227,7 +533,7 @@ class Handler(BaseHTTPRequestHandler):
                         "name": PROVIDER_NAME,
                         "options": {
                             "baseURL": LITELLM_PUBLIC_BASE_URL,
-                            "apiKey": f"{{env:{KEY_ENV_VAR}}}",
+                            "apiKey": token,
                         },
                         "models": models,
                     }

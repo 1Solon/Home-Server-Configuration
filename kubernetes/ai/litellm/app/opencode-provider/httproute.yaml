@@ -24,6 +24,9 @@ spec:
         - path:
             type: Exact
             value: /config.json
+        - path:
+            type: PathPrefix
+            value: /auth/
       backendRefs:
         - name: litellm-opencode-provider
           port: 80

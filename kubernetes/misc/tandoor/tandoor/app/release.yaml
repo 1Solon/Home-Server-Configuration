@@ -108,6 +108,7 @@ spec:
                 enabled: true
                 annotations:
                     external-dns.alpha.kubernetes.io/target: ipv4.${REMOTE_DOMAIN}
+                    external-dns.alpha.kubernetes.io/cloudflare-proxied: "true"
                     gethomepage.dev/enabled: "true"
                     gethomepage.dev/name: Tandoor
                     gethomepage.dev/description: Recipe management and meal planning

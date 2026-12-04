@@ -85,6 +85,7 @@ spec:
         enabled: true
         annotations:
           external-dns.alpha.kubernetes.io/target: ipv4.${REMOTE_DOMAIN}
+          external-dns.alpha.kubernetes.io/cloudflare-proxied: "true"
           gatus.home-operations.com/endpoint: |
             url: https://obsidian-sync.${REMOTE_DOMAIN}/_up
         parentRefs:

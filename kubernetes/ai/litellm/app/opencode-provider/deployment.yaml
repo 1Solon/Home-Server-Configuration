@@ -36,7 +36,7 @@ spec:
             - name: LITELLM_URL
               value: http://litellm.ai.svc.cluster.local:4000
             - name: LITELLM_PUBLIC_BASE_URL
-              value: http://litellm/v1
+              value: https://llm.${REMOTE_DOMAIN}/v1
             - name: SPARK_URL
               value: http://dgx-spark.ai.svc.cluster.local:8888
             - name: PROVIDER_ID
@@ -45,14 +45,6 @@ spec:
               value: Saul's Homelab
             - name: KEY_ENV_VAR
               value: SOLON_LITELLM_KEY
-            # Used when a user keeps their LiteLLM key in opencode.json instead
-            # of setting SOLON_LITELLM_KEY in their environment. Using a guest
-            # key keeps the default list restricted to guest-safe models.
-            - name: FALLBACK_LITELLM_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: litellm-avrils-key
-                  key: key
           livenessProbe:
             httpGet:
               path: /healthz

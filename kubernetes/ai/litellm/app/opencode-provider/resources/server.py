@@ -19,7 +19,6 @@ LITELLM_URL = os.environ.get("LITELLM_URL", "http://litellm.ai.svc.cluster.local
 LITELLM_PUBLIC_BASE_URL = os.environ.get("LITELLM_PUBLIC_BASE_URL", "http://litellm/v1").rstrip("/")
 SPARK_URL = os.environ.get("SPARK_URL", "http://dgx-spark.ai.svc.cluster.local:8888").rstrip("/")
 SPARK_API_BASE_MATCH = os.environ.get("SPARK_API_BASE_MATCH", "dgx-spark")
-FALLBACK_LITELLM_KEY = os.environ.get("FALLBACK_LITELLM_KEY", "").strip()
 PROVIDER_ID = os.environ.get("PROVIDER_ID", "solon")
 PROVIDER_NAME = os.environ.get("PROVIDER_NAME", "Saul's Homelab")
 KEY_ENV_VAR = os.environ.get("KEY_ENV_VAR", "SOLON_LITELLM_KEY")
@@ -178,7 +177,7 @@ class Handler(BaseHTTPRequestHandler):
             # OpenCode requires an auth.command that prints a non-empty string.
             # Using `opencode --version` works on Windows, macOS and Linux without
             # any extra tools, while the user's real LiteLLM key comes from their
-            # SOLON_LITELLM_KEY environment variable or local opencode.json.
+            # SOLON_LITELLM_KEY environment variable.
             manifest = {
                 "auth": {
                     "command": ["opencode", "--version"],
@@ -200,15 +199,15 @@ class Handler(BaseHTTPRequestHandler):
             if auth_header.lower().startswith("bearer "):
                 token = auth_header[7:].strip()
 
-            effective_key = token or FALLBACK_LITELLM_KEY
-            if not effective_key:
-                self._send_json(401, {"error": "Missing LiteLLM API key"})
+            # Reject missing or malformed tokens before touching LiteLLM.
+            if not token.startswith("sk-"):
+                self._send_json(401, {"error": "Missing or invalid LiteLLM API key"})
                 return
 
             try:
                 litellm_resp = fetch_json(
                     f"{LITELLM_URL}/model/info",
-                    headers={"Authorization": f"Bearer {effective_key}"},
+                    headers={"Authorization": f"Bearer {token}"},
                     timeout=5.0,
                 )
             except urllib.error.HTTPError as err:

@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
   - ./deployment.yaml
   - ./service.yaml
+  - ./httproute.yaml
 configMapGenerator:
   - name: litellm-opencode-provider
     files:

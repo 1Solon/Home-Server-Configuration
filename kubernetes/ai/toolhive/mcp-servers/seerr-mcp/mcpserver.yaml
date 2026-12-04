@@ -5,7 +5,7 @@ kind: MCPServer
 metadata:
   name: seerr
 spec:
-  image: docker.io/node:26-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f
+  image: docker.io/node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
   transport: stdio
   proxyMode: streamable-http
   proxyPort: 8080
@@ -30,7 +30,7 @@ spec:
     spec:
       containers:
         - name: mcp
-          image: docker.io/node:26-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f
+          image: docker.io/node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
           command:
             - npx
           args:

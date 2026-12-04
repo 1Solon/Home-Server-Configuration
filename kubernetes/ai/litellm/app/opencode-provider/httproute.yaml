@@ -1,0 +1,39 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/httproute_v1.json
+# Exposes only the OpenCode discovery endpoints and LiteLLM's /v1/ API over the
+# internet. The LiteLLM admin UI, key management, and metrics stay internal.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: litellm-external
+  annotations:
+    external-dns.alpha.kubernetes.io/target: ipv4.${REMOTE_DOMAIN}
+    gatus.home-operations.com/enabled: "false"
+spec:
+  hostnames:
+    - llm.${REMOTE_DOMAIN}
+  parentRefs:
+    - name: envoy-external
+      namespace: networking
+      sectionName: https
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /.well-known/opencode
+        - path:
+            type: Exact
+            value: /config.json
+        - path:
+            type: PathPrefix
+            value: /auth/
+      backendRefs:
+        - name: litellm-opencode-provider
+          port: 80
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1/
+      backendRefs:
+        - name: litellm
+          port: 4000

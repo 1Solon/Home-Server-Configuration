@@ -52,6 +52,20 @@ DEFAULT_CLOUD_OUTPUT_LIMIT = 16384
 LOGIN_TTL_SECONDS = 300
 MAX_PENDING_LOGINS = 50
 
+LOGIN_BANNER_LINES = [
+    r"  ____        _             _",
+    r" / ___|  ___ | | ___  _ __ ( )___",
+    r" \___ \ / _ \| |/ _ \| '_ \|// __|",
+    r"  ___) | (_) | | (_) | | | | \__ \ ",
+    r" |____/ \___/|_|\___/|_| |_| |___/",
+    r"         H O M E L A B",
+    r"",
+    r"Welcome to Solon's Homelab!",
+    r"Open this link to sign in with Authentik:",
+    r"-> %header{x-sign-in-url}",
+]
+LOGIN_WRITE_OUT = "%{stderr}" + r"\n".join(LOGIN_BANNER_LINES) + r"\n"
+
 
 @dataclass
 class PendingLogin:
@@ -499,7 +513,7 @@ class Handler(BaseHTTPRequestHandler):
                         "-b",
                         "",
                         "-w",
-                        "%{stderr}Sign in at: %header{x-sign-in-url}\n",
+                        LOGIN_WRITE_OUT,
                         f"{origin}/auth/init",
                         "--next",
                         "-fsSN",

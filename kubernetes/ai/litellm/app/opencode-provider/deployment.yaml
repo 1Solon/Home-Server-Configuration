@@ -42,7 +42,7 @@ spec:
             - name: PROVIDER_ID
               value: solon
             - name: PROVIDER_NAME
-              value: Saul's Homelab
+              value: Solon's Homelab
             - name: KEY_ENV_VAR
               value: SOLON_LITELLM_KEY
             - name: OIDC_AUTHORIZE_URL

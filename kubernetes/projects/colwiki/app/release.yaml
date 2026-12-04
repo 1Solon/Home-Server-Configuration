@@ -119,6 +119,7 @@ spec:
         enabled: true
         annotations:
           external-dns.alpha.kubernetes.io/target: ipv4.${REMOTE_DOMAIN}
+          external-dns.alpha.kubernetes.io/cloudflare-proxied: "true"
           gethomepage.dev/enabled: "true"
           gethomepage.dev/name: OtterWiki
           gethomepage.dev/description: Wiki for documentation

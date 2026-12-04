@@ -58,9 +58,10 @@ LOGIN_BANNER_LINES = [
     r" \___ \ / _ \| |/ _ \| '_ \|// __|",
     r"  ___) | (_) | | (_) | | | | \__ \ ",
     r" |____/ \___/|_|\___/|_| |_| |___/",
-    r"   Homelab AI  *  DGX Sparks + Claude",
+    r"         H O M E L A B",
     r"",
-    r"Welcome! Open this link to sign in with Authentik:",
+    r"Welcome to Solon's Homelab!",
+    r"Open this link to sign in with Authentik:",
     r"-> %header{x-sign-in-url}",
 ]
 LOGIN_WRITE_OUT = "%{stderr}" + r"\n".join(LOGIN_BANNER_LINES) + r"\n"

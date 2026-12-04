@@ -51,6 +51,7 @@ DEFAULT_SPARK_OUTPUT_LIMIT = 32768
 DEFAULT_CLOUD_OUTPUT_LIMIT = 16384
 LOGIN_TTL_SECONDS = 300
 MAX_PENDING_LOGINS = 50
+REASONING_EFFORT_ORDER = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
 
 # Leading/trailing rule prevents OpenCode's .trim() from stripping the leading
 # spaces on the first line of the ASCII art.
@@ -234,6 +235,60 @@ def format_display_name(model_name: str, is_spark: bool) -> str:
     return f"{label} (Sparks)" if is_spark else label
 
 
+def get_reasoning_efforts(info: dict, spark_entry: dict | None, reasoning: bool) -> list[str]:
+    """Return supported reasoning effort levels ordered from lowest to highest."""
+    if not reasoning:
+        return []
+
+    raw_efforts: list[str] = []
+    if spark_entry:
+        spark_reasoning = spark_entry.get("reasoning")
+        if isinstance(spark_reasoning, dict):
+            supported = spark_reasoning.get("supported_efforts")
+            if isinstance(supported, list):
+                raw_efforts = [str(e).strip().lower() for e in supported if str(e).strip()]
+
+    if not raw_efforts:
+        levels = info.get("reasoning_effort_levels")
+        if isinstance(levels, list):
+            raw_efforts = [str(e).strip().lower() for e in levels if str(e).strip()]
+        elif isinstance(levels, dict):
+            raw_efforts = [str(k).strip().lower() for k in levels.keys() if str(k).strip()]
+
+    if not raw_efforts:
+        # OpenCode already adds low/medium/high by default for openai-compatible
+        # providers, so only emit an explicit list when extra tiers are supported.
+        extra_flags = (
+            info.get("supports_none_reasoning_effort"),
+            info.get("supports_minimal_reasoning_effort"),
+            info.get("supports_xhigh_reasoning_effort"),
+            info.get("supports_max_reasoning_effort"),
+        )
+        if any(extra_flags):
+            if info.get("supports_none_reasoning_effort"):
+                raw_efforts.append("none")
+            if info.get("supports_minimal_reasoning_effort"):
+                raw_efforts.append("minimal")
+            if info.get("supports_low_reasoning_effort") is not False:
+                raw_efforts.append("low")
+            raw_efforts.extend(["medium", "high"])
+            if info.get("supports_xhigh_reasoning_effort"):
+                raw_efforts.append("xhigh")
+            if info.get("supports_max_reasoning_effort"):
+                raw_efforts.append("max")
+
+    if not raw_efforts:
+        return []
+
+    seen: list[str] = []
+    for effort in raw_efforts:
+        if effort not in seen:
+            seen.append(effort)
+
+    rank = {name: idx for idx, name in enumerate(REASONING_EFFORT_ORDER)}
+    return sorted(seen, key=lambda e: (rank.get(e, len(REASONING_EFFORT_ORDER)), seen.index(e)))
+
+
 def build_models(litellm_items: list[dict], spark_models: dict[str, dict]) -> dict[str, dict]:
     models: dict[str, dict] = {}
 
@@ -280,11 +335,16 @@ def build_models(litellm_items: list[dict], spark_models: dict[str, dict]) -> di
             output_limit = int(raw_output) if raw_output else DEFAULT_CLOUD_OUTPUT_LIMIT
 
         spark_caps = (spark_entry or {}).get("capabilities") or {}
+        spark_reasoning = (spark_entry or {}).get("reasoning")
         tool_call = bool(info.get("supports_function_calling", True))
         vision = bool(spark_caps.get("vision") if spark_entry else info.get("supports_vision", False))
-        reasoning = bool(spark_caps.get("reasoning") if spark_entry else info.get("supports_reasoning", False))
+        reasoning = bool(
+            (spark_caps.get("reasoning") or (isinstance(spark_reasoning, dict) and spark_reasoning.get("supported_efforts")))
+            if spark_entry
+            else info.get("supports_reasoning", False)
+        )
 
-        models[model_name] = {
+        model_entry: dict = {
             "name": format_display_name(model_name, is_spark),
             "tool_call": tool_call,
             "reasoning": reasoning,
@@ -298,6 +358,11 @@ def build_models(litellm_items: list[dict], spark_models: dict[str, dict]) -> di
                 "output": int(output_limit),
             },
         }
+        efforts = get_reasoning_efforts(info, spark_entry, reasoning)
+        if efforts:
+            model_entry["variants"] = {effort: {"reasoningEffort": effort} for effort in efforts}
+
+        models[model_name] = model_entry
 
     return models
 

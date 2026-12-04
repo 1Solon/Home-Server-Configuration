@@ -52,13 +52,17 @@ DEFAULT_CLOUD_OUTPUT_LIMIT = 16384
 LOGIN_TTL_SECONDS = 300
 MAX_PENDING_LOGINS = 50
 
+# Leading/trailing rule prevents OpenCode's .trim() from stripping the leading
+# spaces on the first line of the ASCII art.
 LOGIN_BANNER_LINES = [
+    r"------------------------------------",
     r"  ____        _             _",
     r" / ___|  ___ | | ___  _ __ ( )___",
     r" \___ \ / _ \| |/ _ \| '_ \|// __|",
     r"  ___) | (_) | | (_) | | | | \__ \ ",
     r" |____/ \___/|_|\___/|_| |_| |___/",
     r"         H O M E L A B",
+    r"------------------------------------",
     r"",
     r"Welcome to Solon's Homelab!",
     r"Open this link to sign in with Authentik:",

@@ -67,26 +67,23 @@ spec:
             readOnlyRootFilesystem: true
 
       route:
-      app:
-        hostnames:
-          - sso.${REMOTE_DOMAIN}
-        annotations:
-          external-dns.alpha.kubernetes.io/target: ipv4.solonsstuff.com
-          external-dns.alpha.kubernetes.io/cloudflare-proxied: "true"
-          gethomepage.dev/enabled: "true"
-          gethomepage.dev/name: Authentik
-          gethomepage.dev/description: Identity provider and access management
-          gethomepage.dev/group: Applications
-          gethomepage.dev/icon: authentik.png
-          gethomepage.dev/pod-selector: app.kubernetes.io/name=authentik
-        parentRefs:
-          - name: envoy-external
-            namespace: networking
-            sectionName: https
-        rules:
-          - backendRefs:
-              - identifier: app
-                port: 80
+        main:
+          enabled: true
+          hostnames:
+            - sso.${REMOTE_DOMAIN}
+          annotations:
+            external-dns.alpha.kubernetes.io/target: ipv4.${REMOTE_DOMAIN}
+            external-dns.alpha.kubernetes.io/cloudflare-proxied: "true"
+            gethomepage.dev/enabled: "true"
+            gethomepage.dev/name: Authentik
+            gethomepage.dev/description: Identity provider and access management
+            gethomepage.dev/group: Applications
+            gethomepage.dev/icon: authentik.png
+            gethomepage.dev/pod-selector: app.kubernetes.io/name=authentik
+          parentRefs:
+            - name: envoy-external
+              namespace: networking
+              sectionName: https
 
     worker:
       resources:

@@ -62,7 +62,7 @@ LOGIN_BANNER_LINES = [
     r"",
     r"Welcome to Solon's Homelab!",
     r"Open this link to sign in with Authentik:",
-    r"-> %header{x-sign-in-url}",
+    r"-> %{redirect_url}",
 ]
 LOGIN_WRITE_OUT = "%{stderr}" + r"\n".join(LOGIN_BANNER_LINES) + r"\n"
 
@@ -355,10 +355,13 @@ class Handler(BaseHTTPRequestHandler):
         if origin.startswith("https://"):
             cookie += "; Secure"
 
-        self.send_response(200)
+        # Return 302 with Location so curl's %{redirect_url} works on older
+        # Windows curl builds (< 7.84, which lack %header{...}). Without -L,
+        # curl does not follow the redirect and still saves the cookie.
+        self.send_response(302)
         self.send_header("Cache-Control", "no-store")
+        self.send_header("Location", sign_in_url)
         self.send_header("Set-Cookie", cookie)
-        self.send_header("X-Sign-In-URL", sign_in_url)
         self.send_header("Content-Length", "0")
         self.end_headers()
 

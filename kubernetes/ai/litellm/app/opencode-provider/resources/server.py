@@ -36,7 +36,7 @@ LITELLM_MASTER_KEY = os.environ.get("LITELLM_MASTER_KEY", "").strip()
 SPARK_URL = os.environ.get("SPARK_URL", "http://dgx-spark.ai.svc.cluster.local:8888").rstrip("/")
 SPARK_API_BASE_MATCH = os.environ.get("SPARK_API_BASE_MATCH", "dgx-spark")
 PROVIDER_ID = os.environ.get("PROVIDER_ID", "solon")
-PROVIDER_NAME = os.environ.get("PROVIDER_NAME", "Saul's Homelab")
+PROVIDER_NAME = os.environ.get("PROVIDER_NAME", "Solon's Homelab")
 KEY_ENV_VAR = os.environ.get("KEY_ENV_VAR", "SOLON_LITELLM_KEY")
 
 OIDC_AUTHORIZE_URL = os.environ.get("OIDC_AUTHORIZE_URL", "").strip()

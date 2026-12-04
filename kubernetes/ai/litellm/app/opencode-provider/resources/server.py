@@ -15,6 +15,7 @@ whichever local model is currently loaded on the Sparks.
 
 from dataclasses import dataclass, field
 import html
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import hmac
 import json
@@ -324,7 +325,7 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(f"{len(data):x}\r\n".encode("ascii") + data + b"\r\n")
             self.wfile.flush()
 
-    def _handle_auth_start(self):
+    def _handle_auth_init(self):
         if not (OIDC_AUTHORIZE_URL and OIDC_TOKEN_URL and OIDC_USERINFO_URL and OIDC_CLIENT_ID and OIDC_CLIENT_SECRET and LITELLM_MASTER_KEY):
             self._send_json(503, {"error": "Browser login is not configured"})
             return
@@ -336,16 +337,35 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         sign_in_url = f"{origin}/auth/login/{sess.login_id}"
+        cookie = f"login_id={sess.login_id}; Path=/auth; HttpOnly; SameSite=Lax"
+        if origin.startswith("https://"):
+            cookie += "; Secure"
+
+        self.send_response(200)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Set-Cookie", cookie)
+        self.send_header("X-Sign-In-URL", sign_in_url)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def _handle_auth_wait(self):
+        jar = SimpleCookie()
+        jar.load(self.headers.get("Cookie", ""))
+        morsel = jar.get("login_id")
+        login_id = morsel.value.strip() if morsel else ""
+        sess = get_pending_login(login_id) if login_id else None
+        if sess is None:
+            self._send_json(400, {"error": "Missing or expired login session"})
+            return
+
         try:
             self.send_response(200)
             self.send_header("Content-Type", "text/plain; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Accel-Buffering", "no")
-            self.send_header("X-Sign-In-URL", sign_in_url)
             self.send_header("Transfer-Encoding", "chunked")
             self.end_headers()
-            # Flush a leading space so reverse proxies send the X-Sign-In-URL header right away.
-            # OpenCode trims whitespace from the command output before saving the key.
+            # Keep proxies from timing out before the user finishes signing in.
             self._write_chunk(b" ")
 
             completed = sess.event.wait(timeout=LOGIN_TTL_SECONDS)
@@ -468,12 +488,25 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/.well-known/opencode":
             origin = self._request_origin()
-            # curl is built into Windows 10/11, macOS, and Linux. With -v, curl prints
-            # the X-Sign-In-URL response header to stderr (which OpenCode displays live)
-            # while holding stdout open until the browser sign-in completes.
+            # Two-step curl with an in-memory cookie (-b "") so Windows, macOS,
+            # and Linux all print just the sign-in URL to stderr without -v noise
+            # or temp files, then wait for the browser login to finish.
             manifest = {
                 "auth": {
-                    "command": ["curl", "-fsSNv", f"{origin}/auth/start"],
+                    "command": [
+                        "curl",
+                        "-fsS",
+                        "-b",
+                        "",
+                        "-w",
+                        "%{stderr}Sign in at: %header{x-sign-in-url}\n",
+                        f"{origin}/auth/init",
+                        "--next",
+                        "-fsSN",
+                        "-b",
+                        "",
+                        f"{origin}/auth/wait",
+                    ],
                     "env": KEY_ENV_VAR,
                 },
                 "remote_config": {
@@ -486,8 +519,12 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(200, manifest)
             return
 
-        if path == "/auth/start":
-            self._handle_auth_start()
+        if path == "/auth/init":
+            self._handle_auth_init()
+            return
+
+        if path == "/auth/wait":
+            self._handle_auth_wait()
             return
 
         if path.startswith("/auth/login/"):

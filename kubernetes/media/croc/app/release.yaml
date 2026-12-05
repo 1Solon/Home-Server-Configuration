@@ -40,7 +40,7 @@ spec:
           app:
             image:
               repository: docker.io/schollz/croc
-              tag: 11.6.8@sha256:56136e8a62500b40f08bb85d0c5e864024c15d58a955377429d264e8f3e1e0b8
+              tag: 11.6.9@sha256:9f168f4b7187ce23eec953531964a22a44c2999c73ee3f02bc0561da44ce3979
             command:
               - /bin/sh
               - -c

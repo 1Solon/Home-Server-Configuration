@@ -40,6 +40,7 @@ auxiliary:
   title_generation: *offSparkAux
   compression: *offSparkAux
   curator: *offSparkAux
+  memory_query_rewrite: *offSparkAux
 image_gen:
   provider: openai
   openai:
@@ -109,9 +110,14 @@ memory:
   memory_enabled: false
   user_profile_enabled: false
   nudge_interval: 0
-  auto_migrate: true
-  auto_summarize:
-    threshold: 50
+sessions:
+  # Keep state.db from growing unbounded on the 10 GiB PVC from recurring cron sessions.
+  auto_prune: true
+  retention_days: 90
+  vacuum_after_prune: true
+updates:
+  # Image updates are managed by Renovate and Flux.
+  check: false
 approvals:
   destructive_slash_confirm: false
 compression:

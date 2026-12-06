@@ -109,6 +109,10 @@ agent:
   # auto turns images into text descriptions whenever auxiliary.vision is set, so the main model never sees them.
   # native hands them to the model directly; set it back to auto before /model to a text-only model.
   image_input_mode: native
+vision:
+  # Inkling caps requests at 4 images (--vision-max-images); Hermes replays up to
+  # 2*keep - 1 images before dropping a batch, so keep=2 caps replayed images at 3.
+  replay_recent_images: 2
 streaming:
   enabled: true
 security:

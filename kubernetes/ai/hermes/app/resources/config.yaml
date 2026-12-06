@@ -20,18 +20,17 @@ providers:
         supports_vision: true
 # A task pinned to a provider ignores fallback_providers and needs its own chain.
 auxiliary:
+  # Never fall back to paid OpenRouter models for background tasks even though OPENROUTER_API_KEY is set.
+  free_only: true
   vision:
     provider: litellm
     model: ${SPARK_MODEL}
     fallback_chain: &auxFallback
       - provider: opencode-go
         model: glm-5.3-flash
-  curator:
-    provider: litellm
-    model: ${SPARK_MODEL}
-    fallback_chain: *auxFallback
   # Keep short, prefix-less side calls off Inkling so they don't invalidate a
   # long chat's kept KV state (MiaAI-Lab/Inkling-2-Small-DGX-Sparks#24).
+  # Mnemosyne's host LLM also routes through the compression task.
   approval: &offSparkAux
     provider: opencode-go
     model: glm-5.3-flash
@@ -39,6 +38,8 @@ auxiliary:
       - provider: litellm
         model: ${SPARK_MODEL}
   title_generation: *offSparkAux
+  compression: *offSparkAux
+  curator: *offSparkAux
 image_gen:
   provider: openai
   openai:
@@ -57,6 +58,9 @@ tools:
 dashboard:
   theme: mono
   font: jetbrains-mono
+  # Trust forwarded headers from Envoy Gateway pods on the cluster pod network.
+  trusted_proxies:
+    - 10.244.0.0/16
 webapp:
   enabled: true
   host: 0.0.0.0
@@ -104,7 +108,7 @@ display:
   show_reasoning: true
   skin: mono
 agent:
-  # GLM's template only knows low and high; anything else, or no effort, thinks at Max, which loops on this quant.
+  # Inkling supports minimal through max; high gives deeper reasoning without stalling on max.
   reasoning_effort: high
   # auto turns images into text descriptions whenever auxiliary.vision is set, so the main model never sees them.
   # native hands them to the model directly; set it back to auto before /model to a text-only model.
@@ -169,4 +173,4 @@ plugins:
   enabled:
     - custodian
   disabled: []
-_config_version: 46
+_config_version: 56

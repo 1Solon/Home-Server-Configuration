@@ -234,6 +234,8 @@ rules:
   resources:
   - backups
   - clusters
+  - databaseroles
+  - databases
   - poolers
   - scheduledbackups
   verbs:
@@ -263,6 +265,81 @@ rules:
   - node.k8s.io
   resources:
   - runtimeclasses
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - miroir.home-operations.com
+  resources:
+  - miroirnodegroups
+  - miroirnodes
+  - miroirsnapshotgroups
+  - miroirsnapshots
+  - miroirvolumes
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - kopiur.home-operations.com
+  resources:
+  - clusterrepositories
+  - maintenances
+  - repositories
+  - repositoryreplications
+  - restores
+  - snapshotpolicies
+  - snapshotreplications
+  - snapshots
+  - snapshotschedules
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - litellm.home-operations.com
+  resources:
+  - litellmguardrails
+  - litellmmcpservers
+  - litellmmodels
+  - litellmproxies
+  - litellmteams
+  - litellmvirtualkeys
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - toolhive.stacklok.dev
+  resources:
+  - embeddingservers
+  - mcpauthzconfigs
+  - mcpexternalauthconfigs
+  - mcpgroups
+  - mcpoidcconfigs
+  - mcpregistries
+  - mcpremoteproxies
+  - mcpserverentries
+  - mcpservers
+  - mcptelemetryconfigs
+  - mcptoolconfigs
+  - mcpwebhookconfigs
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - gateway.envoyproxy.io
+  resources:
+  - backends
+  - backendtrafficpolicies
+  - clienttrafficpolicies
+  - envoyextensionpolicies
+  - envoypatchpolicies
+  - envoyproxies
+  - httproutefilters
+  - securitypolicies
   verbs:
   - get
   - list

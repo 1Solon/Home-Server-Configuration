@@ -89,11 +89,21 @@ spec:
                   --mode wrapper \
                   --python "$MNEMOSYNE_VENV/bin/python"
                 HERMES_HOME=/opt/data "$MNEMOSYNE_VENV/bin/mnemosyne-hermes" status
-                mkdir -p /opt/data/mnemosyne
-                chown -R 10000:10000 /opt/data/mnemosyne
+                mkdir -p /opt/data/mnemosyne /opt/data/.local/bin
                 # uv sits in a versioned directory off PATH; relink each start so the agent can `uv tool install`.
                 ln -sfn "$UV" /opt/data/.local/bin/uv
                 ln -sfn "$(dirname "$UV")/uvx" /opt/data/.local/bin/uvx
+            env:
+              UV_CACHE_DIR: /opt/cache/uv
+              UV_LINK_MODE: copy
+            securityContext:
+              runAsUser: 10000
+              runAsGroup: 10000
+              runAsNonRoot: true
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
           init-config:
             image:
               repository: nousresearch/hermes-agent
@@ -105,11 +115,18 @@ spec:
                 set -eu
                 cp /desired/{config.yaml,SOUL.md} /staging/
                 touch /staging/.env /opt/data/.env
-                sed -i '/^[[:space:]]*API_SERVER_KEY[[:space:]]*=/d' /opt/data/.env
+                sed '/^[[:space:]]*API_SERVER_KEY[[:space:]]*=/d' /opt/data/.env > /staging/.env.clean
                 HERMES_HOME=/staging HOME=/staging /opt/hermes/.venv/bin/python -c 'from hermes_cli.config import migrate_config; migrate_config(interactive=False,quiet=False)'
-                # Made here so the bridge's subPath mounts aren't created root-owned by the kubelet.
-                mkdir -p /opt/data/obsidian /opt/data/.livesync-bridge/location_data
-                chown 10000:10000 /opt/data/obsidian /opt/data/.livesync-bridge /opt/data/.livesync-bridge/location_data
+                # Made here so subPath mounts aren't created root-owned by the kubelet.
+                mkdir -p /opt/data/obsidian /opt/data/.livesync-bridge/location_data /opt/data/cache/uv
+                chown 10000:10000 /opt/data/obsidian /opt/data/.livesync-bridge /opt/data/.livesync-bridge/location_data /opt/data/cache/uv
+                # Ensure directories used by install-tools (which runs as uid 10000) are owned by hermes.
+                mkdir -p /opt/data/mnemosyne /opt/data/.local/bin /opt/data/.local/mnemosyne /opt/data/plugins
+                chown -R 10000:10000 /opt/data/mnemosyne /opt/data/.local/bin /opt/data/.local/mnemosyne
+                chown 10000:10000 /opt/data/plugins
+                for p in /opt/data/plugins/mnemosyne /opt/data/plugins/.mnemosyne-profile-links.json; do
+                  [ -e "$p" ] && chown -R 10000:10000 "$p"
+                done
                 mkdir -p /opt/data/workspace
                 chown 0:0 /opt/data/workspace
                 chmod 750 /opt/data/workspace
@@ -120,9 +137,10 @@ spec:
                   chown 10000:10000 "/opt/data/.$f.new"
                   mv -f "/opt/data/.$f.new" "/opt/data/$f"
                 done
-                chown 0:0 /opt/data/.env 2>/dev/null || touch /opt/data/.env
-                chmod 600 /opt/data/.env
-                chown 10000:10000 /opt/data/.env
+                rm -f /opt/data/.env.new
+                install -m 600 /staging/.env.clean /opt/data/.env.new
+                chown 10000:10000 /opt/data/.env.new
+                mv -f /opt/data/.env.new /opt/data/.env
             securityContext:
               runAsUser: 0
               runAsGroup: 0
@@ -172,6 +190,8 @@ spec:
               API_SERVER_HOST: "0.0.0.0"
               API_SERVER_PORT: &apiPort 8642
               API_SERVER_CORS_ORIGINS: "https://hermes.${LOCAL_DOMAIN}"
+              # Start the gateway automatically on a brand-new volume; ignored once gateway_state.json exists.
+              HERMES_GATEWAY_BOOTSTRAP_STATE: "running"
               HERMES_DASHBOARD: "true"
               HERMES_DASHBOARD_HOST: "0.0.0.0"
               HERMES_DASHBOARD_PORT: &dashboardPort 9119
@@ -216,7 +236,7 @@ spec:
                 custom: true
                 spec:
                   exec:
-                    command: [sh, -c, "curl --fail-early -fsS http://127.0.0.1:8642/health http://127.0.0.1:9119/ >/dev/null"]
+                    command: [sh, -c, "curl --fail-early -fsS http://127.0.0.1:8642/health http://127.0.0.1:9119/ http://127.0.0.1:9120/api/health >/dev/null"]
                   periodSeconds: 10
                   timeoutSeconds: 5
                   failureThreshold: 6
@@ -225,7 +245,7 @@ spec:
                 custom: true
                 spec:
                   exec:
-                    command: [sh, -c, "curl --fail-early -fsS http://127.0.0.1:8642/health http://127.0.0.1:9119/ >/dev/null"]
+                    command: [sh, -c, "curl --fail-early -fsS http://127.0.0.1:8642/health http://127.0.0.1:9119/ http://127.0.0.1:9120/api/health >/dev/null"]
                   periodSeconds: 5
                   timeoutSeconds: 5
                   failureThreshold: 60
@@ -453,6 +473,13 @@ spec:
           hermes:
             app:
               - path: /opt/cache
+                subPath: tools
+              # Hermes's package manager ignores UV_CACHE_DIR and seeds its own wheel cache here (~2 GiB).
+              - path: /opt/data/cache/uv
+                subPath: pm-uv
+            install-tools:
+              - path: /opt/cache
+                subPath: tools
 
       shm:
         type: emptyDir

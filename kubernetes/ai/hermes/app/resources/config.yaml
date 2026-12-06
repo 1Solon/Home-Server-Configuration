@@ -53,8 +53,26 @@ web:
 browser:
   cdp_url: ws://browserless.ai.svc.cluster.local:3000
 tools:
+  # Defer heavy, specialized tools behind tool_search to cut cold-start prefill on the Sparks
+  # (~8.5k fewer Inkling tokens for built-ins alone) while keeping daily tools eager.
   tool_search:
-    enabled: "off"
+    enabled: "on"
+    defer:
+      - browser_cdp
+      - browser_dialog
+      - browser_exec
+      - browser_vault
+      - custodian_cron_health
+      - custodian_issues
+      - custodian_scan
+      - custodian_status
+      - delegate_task
+      - image_generate
+      - process_manage
+      - session_search
+      - skill_manage
+      - todo_list
+      - video_analyze
 dashboard:
   theme: mono
   font: jetbrains-mono

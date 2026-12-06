@@ -186,6 +186,13 @@ spec:
               # Summarise and extract facts through Hermes' auxiliary model.
               MNEMOSYNE_HOST_LLM_ENABLED: "true"
               MNEMOSYNE_HOST_LLM_TIMEOUT: "60"
+              # Use kube5's EmbeddingGemma 2 service instead of local CPU fastembed.
+              # Leave MNEMOSYNE_EMBEDDING_API_KEY unset: Mnemosyne refuses to send keys over plain HTTP.
+              MNEMOSYNE_EMBEDDING_API_URL: http://embeddinggemma-2.ai.svc.cluster.local:8080/v1
+              MNEMOSYNE_EMBEDDING_MODEL: embeddinggemma-2
+              MNEMOSYNE_EMBEDDING_DIM: "768"
+              MNEMOSYNE_EMBEDDING_QUERY_PREFIX: "task: search result | query: "
+              MNEMOSYNE_EMBEDDING_DOC_PREFIX: "title: none | text: "
               API_SERVER_ENABLED: "true"
               API_SERVER_HOST: "0.0.0.0"
               API_SERVER_PORT: &apiPort 8642

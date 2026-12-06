@@ -6,3 +6,9 @@ resources:
   - ./externalsecret.yaml
   - ./release.yaml
   - ./route.yaml
+configMapGenerator:
+  - name: firecrawl-api-patches
+    files:
+      - ./resources/strip-cache-keys.js
+generatorOptions:
+  disableNameSuffixHash: true

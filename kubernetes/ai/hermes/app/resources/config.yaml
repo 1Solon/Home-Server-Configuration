@@ -120,17 +120,33 @@ updates:
   check: false
 approvals:
   destructive_slash_confirm: false
+  # Restrict dangerous-command approvals strictly to Saul's Discord user ID on this multi-user bot.
+  approvers:
+    - "448210429119037450"
+  approvers_only: true
+  deny:
+    - "rm -rf /opt/data*"
+    - "git push --force*"
+    - "git push -f *"
+    - "git reset --hard*"
 compression:
   enabled: true
+  # Let Discord and webapp users see when a compression pass runs instead of looking stalled.
+  progress_notices: true
   # A prompt cache miss near the window is ~5 min of prefill (~1,500 tok/s on Inkling), so compress well before that.
   threshold_tokens: 262144
   codex_gpt55_autoraise: false
   codex_gpt55_autoraise_notice: false
+tool_loop_guardrails:
+  # Stop a local model from retrying the same failing tool call indefinitely during interactive turns.
+  hard_stop_enabled: true
 display:
   streaming: true
   tool_progress: true
   show_reasoning: true
   skin: mono
+  # Inject follow-up messages mid-turn instead of cancelling an in-progress run.
+  busy_input_mode: steer
 agent:
   # Inkling supports minimal through max; high gives deeper reasoning without stalling on max.
   reasoning_effort: high
@@ -194,6 +210,8 @@ platform_toolsets:
     - custodian
 # Set here because init-config rewrites this file on every start, which undoes `hermes plugins enable`.
 plugins:
+  # Run third-party Python plugins in a separate supervised process so a crash cannot take down the gateway.
+  isolation: host
   enabled:
     - custodian
   disabled: []

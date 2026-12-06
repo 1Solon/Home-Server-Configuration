@@ -186,6 +186,11 @@ spec:
               # Summarise and extract facts through Hermes' auxiliary model.
               MNEMOSYNE_HOST_LLM_ENABLED: "true"
               MNEMOSYNE_HOST_LLM_TIMEOUT: "60"
+              # Stop Mnemosyne from re-capturing Hermes's own compressed summaries, catch contradicting facts,
+              # and use 4-voice RRF recall now that embeddings run on kube5's GPU.
+              MNEMOSYNE_SELF_ECHO_ENABLED: "1"
+              MNEMOSYNE_LLM_CONFLICT_DETECTION: "true"
+              MNEMOSYNE_POLYPHONIC_RECALL: "true"
               # Use kube5's EmbeddingGemma 2 service instead of local CPU fastembed.
               # Leave MNEMOSYNE_EMBEDDING_API_KEY unset: Mnemosyne refuses to send keys over plain HTTP.
               MNEMOSYNE_EMBEDDING_API_URL: http://embeddinggemma-2.ai.svc.cluster.local:8080/v1

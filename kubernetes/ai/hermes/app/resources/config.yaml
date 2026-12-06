@@ -30,6 +30,15 @@ auxiliary:
     provider: litellm
     model: ${SPARK_MODEL}
     fallback_chain: *auxFallback
+  # Keep short, prefix-less side calls off Inkling so they don't invalidate a
+  # long chat's kept KV state (MiaAI-Lab/Inkling-2-Small-DGX-Sparks#24).
+  approval: &offSparkAux
+    provider: opencode-go
+    model: glm-5.3-flash
+    fallback_chain:
+      - provider: litellm
+        model: ${SPARK_MODEL}
+  title_generation: *offSparkAux
 image_gen:
   provider: openai
   openai:

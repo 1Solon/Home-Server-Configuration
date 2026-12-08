@@ -42,114 +42,31 @@ spec:
         strategy: Recreate
         annotations:
           reloader.stakater.com/auto: "true"
-        initContainers:
-          install-tools:
-            dependsOn: init-config
-            image:
-              repository: nousresearch/hermes-agent
-              tag: v0.23.6@sha256:0baca7f8fc79c3cac0b06d3537e8d2e98b5ee1283f2d7d73a763d42cabfa579b
-            command:
-              - /bin/bash
-              - -c
-              - |
-                set -euo pipefail
-                P=/opt/data/.local
-                # Pin as a pair: mnemosyne-hermes declares a floor on
-                # mnemosyne-memory, not an exact pin, so a free uv pick can
-                # land a broken combination (0.7.0-0.7.2 + 3.x failed every
-                # memory tool call with an ImportError). 0.7.7 requires
-                # mnemosyne-memory>=4.0.0.
-                # renovate: datasource=pypi depName=mnemosyne-hermes
-                MNEMOSYNE_HERMES=0.7.7
-                # renovate: datasource=pypi depName=mnemosyne-memory
-                MNEMOSYNE_MEMORY=4.0.0
-                MNEMOSYNE_VENV="$P/mnemosyne"
-                # The image keeps uv off PATH (as of v0.23.0), in a directory
-                # named for its version and architecture.
-                UV=$(echo /opt/hermes/tools/uv-*/uv)
-                # Rebuild the venv when the image's Python changes (3.13 to
-                # 3.14 by v0.23.0); packages built for the old one won't import.
-                PY_VERSION='import sys; print(sys.version_info[:2])'
-                if [ "$("$MNEMOSYNE_VENV/bin/python" -c "$PY_VERSION" 2>/dev/null)" != "$(/opt/hermes/.venv/bin/python -c "$PY_VERSION")" ]; then
-                  rm -rf "$MNEMOSYNE_VENV"
-                  "$UV" venv --python /opt/hermes/.venv/bin/python "$MNEMOSYNE_VENV"
-                fi
-                if ! "$MNEMOSYNE_VENV/bin/python" -c "import importlib.metadata as m; assert m.version('mnemosyne-hermes') == '$MNEMOSYNE_HERMES'; assert m.version('mnemosyne-memory') == '$MNEMOSYNE_MEMORY'" 2>/dev/null; then
-                  # The hermes-agent image quarantines PyPI uploads for 3
-                  # days (exclude-newer in its bundled pyproject.toml), so
-                  # fresh mnemosyne releases can't resolve straight away.
-                  # Deliberately bypassed here: both packages are exact-pinned
-                  # above, so the quarantine buys nothing for this install.
-                  UV_EXCLUDE_NEWER="0 days" "$UV" pip install --python "$MNEMOSYNE_VENV/bin/python" --upgrade \
-                    "mnemosyne-hermes==$MNEMOSYNE_HERMES" \
-                    "mnemosyne-memory[embeddings]==$MNEMOSYNE_MEMORY"
-                fi
-
-                rm -rf /opt/data/plugins/mnemosyne
-                HERMES_HOME=/opt/data "$MNEMOSYNE_VENV/bin/mnemosyne-hermes" install \
-                  --mode wrapper \
-                  --python "$MNEMOSYNE_VENV/bin/python"
-                HERMES_HOME=/opt/data "$MNEMOSYNE_VENV/bin/mnemosyne-hermes" status
-                mkdir -p /opt/data/mnemosyne /opt/data/.local/bin
-                # uv sits in a versioned directory off PATH; relink each start so the agent can `uv tool install`.
-                ln -sfn "$UV" /opt/data/.local/bin/uv
-                ln -sfn "$(dirname "$UV")/uvx" /opt/data/.local/bin/uvx
-            env:
-              UV_CACHE_DIR: /opt/cache/uv
-              UV_LINK_MODE: copy
-            securityContext:
-              runAsUser: 10000
-              runAsGroup: 10000
-              runAsNonRoot: true
-              allowPrivilegeEscalation: false
-              readOnlyRootFilesystem: true
-              capabilities:
-                drop:
-                  - ALL
-          init-config:
-            image:
-              repository: nousresearch/hermes-agent
-              tag: &hermesTag v0.23.6@sha256:0baca7f8fc79c3cac0b06d3537e8d2e98b5ee1283f2d7d73a763d42cabfa579b
-            command:
-              - /bin/bash
-              - -c
-              - |
-                set -eu
-                # Create subPath targets before containers start so the kubelet doesn't create them owned by root.
-                mkdir -p /opt/data/obsidian /opt/data/.livesync-bridge/location_data /opt/data/cache/uv \
-                  /opt/data/workspace /opt/data/mnemosyne /opt/data/.local/bin /opt/data/.local/mnemosyne \
-                  /opt/data/plugins /opt/data/cron /opt/data/.config/mise /opt/data/.local/share/mise \
-                  /opt/data/.local/state/mise
-                chmod 750 /opt/data/workspace
-                rm -f /opt/data/.SOUL.md.new
-                install -m 600 /desired/SOUL.md /opt/data/.SOUL.md.new
-                mv -f /opt/data/.SOUL.md.new /opt/data/SOUL.md
-                touch /opt/data/.env
-                rm -f /opt/data/.env.new
-                sed '/^[[:space:]]*API_SERVER_KEY[[:space:]]*=/d' /opt/data/.env > /opt/data/.env.new
-                chmod 600 /opt/data/.env.new
-                mv -f /opt/data/.env.new /opt/data/.env
-                # Run Hermes's built-in config migration before s6 starts (s6's own boot hook calls it
-                # via s6-setuidgid, which fails when running as a non-root user).
-                [ ! -f /opt/data/config.yaml ] || /opt/hermes/.venv/bin/python /opt/hermes/scripts/docker_config_migrate.py
-            env:
-              HOME: /opt/data
-              HERMES_HOME: /opt/data
-            securityContext:
-              runAsUser: 10000
-              runAsGroup: 10000
-              runAsNonRoot: true
-              allowPrivilegeEscalation: false
-              readOnlyRootFilesystem: true
-              capabilities:
-                drop:
-                  - ALL
         containers:
           app:
             image:
               repository: nousresearch/hermes-agent
-              tag: *hermesTag
-            args: ["gateway", "run"]
+              tag: &hermesTag v0.23.6@sha256:0baca7f8fc79c3cac0b06d3537e8d2e98b5ee1283f2d7d73a763d42cabfa579b
+            # Run config migration and dependency refresh before s6 starts: stage2-hook.sh invokes
+            # both through s6-setuidgid, which fails when running as a non-root user.
+            command:
+              - /bin/sh
+              - -c
+              - |
+                set -eu
+                [ ! -f /opt/data/config.yaml ] || /opt/hermes/.venv/bin/python /opt/hermes/scripts/docker_config_migrate.py
+                /opt/hermes/.venv/bin/python -c '
+                from pathlib import Path
+                from hermes_cli.runtime_state import collect_generations
+                from pm.environments import install_state_dir
+                from pm.recovery import refresh_dependencies
+                from pm.runtime import collect_runtime_generations
+                root = Path("/opt/hermes")
+                print("[boot] dependency environment:", refresh_dependencies(root))
+                collect_generations(root)
+                collect_runtime_generations(install_state_dir(root) / "pm-runtime")
+                ' || true
+                exec /opt/hermes/docker/entrypoint-dispatch.sh gateway run
             env:
               TZ: "${TZ}"
               HOME: /opt/data
@@ -492,10 +409,6 @@ spec:
               - path: /opt/data/cron
                 subPath: cron
                 readOnly: true
-            init-config:
-              - path: /opt/data
-            install-tools:
-              - path: /opt/data
             obsidian-bridge:
               - path: /vault
                 subPath: obsidian
@@ -512,16 +425,15 @@ spec:
               - path: /etc/hermes/config.yaml
                 subPath: config.yaml
                 readOnly: true
+              - path: /opt/data/SOUL.md
+                subPath: SOUL.md
+                readOnly: true
               - path: /opt/terminal/profile.sh
                 subPath: profile.sh
                 readOnly: true
             cron-metrics:
               - path: /opt/cron-metrics/cron_metrics.py
                 subPath: cron_metrics.py
-                readOnly: true
-            init-config:
-              - path: /desired/SOUL.md
-                subPath: SOUL.md
                 readOnly: true
 
       # Read-only mise binary from its OCI image so the agent can install CLI tools persistently into /opt/data.
@@ -584,9 +496,6 @@ spec:
               # Hermes's package manager ignores UV_CACHE_DIR and seeds its own wheel cache here (~2 GiB).
               - path: /opt/data/cache/uv
                 subPath: pm-uv
-            install-tools:
-              - path: /opt/cache
-                subPath: tools
 
       shm:
         type: emptyDir
@@ -603,9 +512,3 @@ spec:
           hermes:
             app:
               - path: /tmp
-            init-config:
-              - path: /tmp
-                subPath: init-config
-            install-tools:
-              - path: /tmp
-                subPath: install-tools

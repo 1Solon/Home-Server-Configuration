@@ -7,6 +7,7 @@ resources:
   - ./postgres.yaml
   - ./databases/grafana.yaml
   - ./databases/litellm.yaml
+  - ./databases/memini.yaml
   - ./backup.yaml
   - ./prometheusrule.yaml
   - ./grafanadashboard.yaml

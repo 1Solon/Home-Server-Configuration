@@ -10,6 +10,7 @@ resources:
 - ./hermes/install.yaml
 - ./litellm/install.yaml
 - ./llmkube/install.yaml
+- ./memini/install.yaml
 - ./openwebui/install.yaml
 - ./qwen-image/install.yaml
 - ./searxng/install.yaml

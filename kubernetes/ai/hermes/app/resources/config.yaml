@@ -35,7 +35,6 @@ auxiliary:
         model: glm-5.3-flash
   # Keep short, prefix-less side calls off Inkling so they don't invalidate a
   # long chat's kept KV state (MiaAI-Lab/Inkling-2-Small-DGX-Sparks#24).
-  # Mnemosyne's host LLM also routes through the compression task.
   approval: &offSparkAux
     provider: opencode-go
     model: glm-5.3-flash
@@ -123,8 +122,8 @@ terminal:
   shell_init_files:
     - /opt/terminal/profile.sh
 memory:
-  provider: mnemosyne
-  # Mnemosyne handles all durable memory; disable the legacy MEMORY.md/USER.md files and built-in nudges.
+  provider: memini
+  # memini handles all durable memory; disable the legacy MEMORY.md/USER.md files and built-in nudges.
   memory_enabled: false
   user_profile_enabled: false
   nudge_interval: 0

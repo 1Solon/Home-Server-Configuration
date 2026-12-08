@@ -79,7 +79,7 @@ spec:
                   secretKeyRef:
                     name: litellm-hermes-key
                     key: key
-              PATH: &path /opt/hermes/bin:/opt/hermes/.venv/bin:/opt/data/.local/mnemosyne/bin:/opt/data/.local/bin:/opt/data/.local/share/mise/shims:/opt/mise:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+              PATH: &path /opt/hermes/bin:/opt/hermes/.venv/bin:/opt/data/.local/bin:/opt/data/.local/share/mise/shims:/opt/mise:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
               # The terminal's login shell resets PATH from /etc/profile;
               # resources/profile.sh restores it from CONTAINER_PATH.
               CONTAINER_PATH: *path
@@ -98,22 +98,8 @@ spec:
               MISE_STATE_DIR: /opt/data/.local/state/mise
               npm_config_prefix: /opt/data/.local
               UV_PYTHON_PREFERENCE: only-managed
-              MNEMOSYNE_HOME: /opt/data/mnemosyne
-              # Summarise and extract facts through Hermes' auxiliary model.
-              MNEMOSYNE_HOST_LLM_ENABLED: "true"
-              MNEMOSYNE_HOST_LLM_TIMEOUT: "60"
-              # Stop Mnemosyne from re-capturing Hermes's own compressed summaries, catch contradicting facts,
-              # and use 4-voice RRF recall now that embeddings run on kube5's GPU.
-              MNEMOSYNE_SELF_ECHO_ENABLED: "1"
-              MNEMOSYNE_LLM_CONFLICT_DETECTION: "true"
-              MNEMOSYNE_POLYPHONIC_RECALL: "true"
-              # Use kube5's EmbeddingGemma 2 service instead of local CPU fastembed.
-              # Leave MNEMOSYNE_EMBEDDING_API_KEY unset: Mnemosyne refuses to send keys over plain HTTP.
-              MNEMOSYNE_EMBEDDING_API_URL: http://embeddinggemma-2.ai.svc.cluster.local:8080/v1
-              MNEMOSYNE_EMBEDDING_MODEL: embeddinggemma-2
-              MNEMOSYNE_EMBEDDING_DIM: "768"
-              MNEMOSYNE_EMBEDDING_QUERY_PREFIX: "task: search result | query: "
-              MNEMOSYNE_EMBEDDING_DOC_PREFIX: "title: none | text: "
+              MEMINI_BASE_URL: http://memini.ai.svc.cluster.local:8080
+              MEMINI_NAMESPACE: hermes
               API_SERVER_ENABLED: "true"
               API_SERVER_HOST: "0.0.0.0"
               API_SERVER_PORT: &apiPort 8642

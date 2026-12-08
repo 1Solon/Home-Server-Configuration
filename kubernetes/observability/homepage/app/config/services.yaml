@@ -113,7 +113,7 @@
         description: NAS Storage
         widget:
             type: truenas
-            url: http://192.168.1.152
+            url: https://192.168.1.152
             key: {{HOMEPAGE_VAR_TRUENAS_TOKEN}}
             enablePools: true
             nasType: scale

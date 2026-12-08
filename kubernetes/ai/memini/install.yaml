@@ -11,6 +11,8 @@ spec:
       namespace: flux-system
     - name: external-secrets-stores
       namespace: secrets
+    - name: litellm
+      namespace: flux-system
   path: "./kubernetes/ai/memini/app"
   targetNamespace: ai
   prune: true

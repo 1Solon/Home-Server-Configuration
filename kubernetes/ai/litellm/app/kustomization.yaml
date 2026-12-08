@@ -11,6 +11,7 @@ resources:
   - ./virtualkeys/avrils-key.yaml
   - ./virtualkeys/chrisms-key.yaml
   - ./virtualkeys/hermes-key.yaml
+  - ./virtualkeys/memini-key.yaml
   - ./virtualkeys/open-webui-key.yaml
   - ./virtualkeys/tandoor-key.yaml
   - ./models/glm-5.3-flash.yaml

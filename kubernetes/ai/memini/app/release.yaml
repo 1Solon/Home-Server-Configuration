@@ -49,14 +49,16 @@ spec:
               MEMINI_EMBED_DOC_PREFIX: "title: none | text: "
               MEMINI_REEMBED_ON_MODEL_CHANGE: "true"
               MEMINI_EMBED_MAX_ITEM_CHARS: "4000"
-              # Route background fact distillation and contradiction resolution off the Sparks.
-              MEMINI_LLM_BASE_URL: https://opencode.ai/zen/go/v1
-              MEMINI_LLM_MODEL: glm-5.3-flash
+              # Route background fact distillation and contradiction resolution through LiteLLM to the DGX Sparks.
+              MEMINI_LLM_BASE_URL: http://litellm.ai.svc.cluster.local:4000/v1
+              MEMINI_LLM_MODEL: ${SPARK_MODEL}
+              # Keep background reasoning short so JSON responses stay fast and don't hit the token limit.
+              MEMINI_LLM_EXTRA_BODY: '{"reasoning_effort":"low"}'
               MEMINI_LLM_API_KEY:
                 valueFrom:
                   secretKeyRef:
-                    name: *app
-                    key: MEMINI_LLM_API_KEY
+                    name: litellm-memini-key
+                    key: key
               # Keep durable memories for 60 days without recall before demoting them.
               MEMINI_DEMOTE_AFTER: 1440h
               MEMINI_TOMBSTONE_TTL: 720h

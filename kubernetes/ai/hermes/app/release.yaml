@@ -55,17 +55,7 @@ spec:
               - |
                 set -eu
                 [ ! -f /opt/data/config.yaml ] || /opt/hermes/.venv/bin/python /opt/hermes/scripts/docker_config_migrate.py
-                /opt/hermes/.venv/bin/python -c '
-                from pathlib import Path
-                from hermes_cli.runtime_state import collect_generations
-                from pm.environments import install_state_dir
-                from pm.recovery import refresh_dependencies
-                from pm.runtime import collect_runtime_generations
-                root = Path("/opt/hermes")
-                print("[boot] dependency environment:", refresh_dependencies(root))
-                collect_generations(root)
-                collect_runtime_generations(install_state_dir(root) / "pm-runtime")
-                ' || true
+                /opt/hermes/.venv/bin/python -c "from pathlib import Path; from hermes_cli.runtime_state import collect_generations; from pm.environments import install_state_dir; from pm.recovery import refresh_dependencies; from pm.runtime import collect_runtime_generations; r = Path('/opt/hermes'); refresh_dependencies(r); collect_generations(r); collect_runtime_generations(install_state_dir(r) / 'pm-runtime')" || true
                 exec /opt/hermes/docker/entrypoint-dispatch.sh gateway run
             env:
               TZ: "${TZ}"
@@ -124,16 +114,12 @@ spec:
             ports:
               - name: api
                 containerPort: *apiPort
-                protocol: TCP
               - name: dashboard
                 containerPort: *dashboardPort
-                protocol: TCP
               - name: webapp
                 containerPort: &webappPort 9120
-                protocol: TCP
               - name: webhook
                 containerPort: &webhookPort 8644
-                protocol: TCP
             probes:
               # Check both the API health endpoint and the cron ticker heartbeat (rewritten every 60s)
               # so a stuck scheduler loop triggers a restart even if HTTP still answers.
@@ -170,7 +156,7 @@ spec:
                   periodSeconds: 5
                   timeoutSeconds: 5
                   failureThreshold: 60
-            securityContext:
+            securityContext: &containerSecCtx
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
               capabilities:
@@ -197,7 +183,6 @@ spec:
             ports:
               - name: metrics
                 containerPort: *metricsPort
-                protocol: TCP
             probes:
               liveness:
                 enabled: true
@@ -209,22 +194,7 @@ spec:
                   periodSeconds: 30
                   timeoutSeconds: 5
                   failureThreshold: 3
-              readiness:
-                enabled: true
-                custom: true
-                spec:
-                  httpGet:
-                    path: /healthz
-                    port: *metricsPort
-                  periodSeconds: 15
-                  timeoutSeconds: 5
-                  failureThreshold: 3
-            securityContext:
-              allowPrivilegeEscalation: false
-              readOnlyRootFilesystem: true
-              capabilities:
-                drop:
-                  - ALL
+            securityContext: *containerSecCtx
             resources:
               requests:
                 cpu: 5m
@@ -281,15 +251,7 @@ spec:
                   periodSeconds: 10
                   timeoutSeconds: 5
                   failureThreshold: 60
-            securityContext:
-              runAsUser: 10000
-              runAsGroup: 10000
-              runAsNonRoot: true
-              allowPrivilegeEscalation: false
-              readOnlyRootFilesystem: true
-              capabilities:
-                drop:
-                  - ALL
+            securityContext: *containerSecCtx
             resources:
               requests:
                 cpu: 20m
@@ -299,27 +261,19 @@ spec:
     service:
       app:
         controller: *app
+        forceRename: hermes-app
         ports:
           api:
             port: *apiPort
           metrics:
             port: *metricsPort
-      dashboard:
-        controller: *app
-        ports:
-          http:
-            port: 9119
+          dashboard:
+            port: *dashboardPort
             appProtocol: kubernetes.io/wss
-      webapp:
-        controller: *app
-        ports:
-          http:
+          webapp:
             port: *webappPort
             appProtocol: kubernetes.io/wss
-      webhook:
-        controller: *app
-        ports:
-          http:
+          webhook:
             port: *webhookPort
 
     serviceMonitor:
@@ -332,7 +286,6 @@ spec:
 
     route:
       app:
-        enabled: true
         parentRefs:
           - name: envoy-internal
             namespace: networking
@@ -341,10 +294,9 @@ spec:
           - "hermes.${LOCAL_DOMAIN}"
         rules:
           - backendRefs:
-              - identifier: dashboard
-                port: http
+              - identifier: app
+                port: dashboard
       webapp:
-        enabled: true
         annotations:
           gethomepage.dev/enabled: "true"
           gethomepage.dev/name: Hermes
@@ -360,11 +312,10 @@ spec:
           - "hermes-app.${LOCAL_DOMAIN}"
         rules:
           - backendRefs:
-              - identifier: webapp
-                port: http
+              - identifier: app
+                port: webapp
       # Public so GitHub can deliver events; every route checks the sender's HMAC signature.
       webhook:
-        enabled: true
         annotations:
           external-dns.alpha.kubernetes.io/target: ipv4.${REMOTE_DOMAIN}
           external-dns.alpha.kubernetes.io/cloudflare-proxied: "true"
@@ -381,8 +332,8 @@ spec:
                   type: PathPrefix
                   value: /webhooks/
             backendRefs:
-              - identifier: webhook
-                port: http
+              - identifier: app
+                port: webhook
 
     persistence:
       config:
@@ -482,15 +433,6 @@ spec:
               # Hermes's package manager ignores UV_CACHE_DIR and seeds its own wheel cache here (~2 GiB).
               - path: /opt/data/cache/uv
                 subPath: pm-uv
-
-      shm:
-        type: emptyDir
-        medium: Memory
-        sizeLimit: 1Gi
-        advancedMounts:
-          hermes:
-            app:
-              - path: /dev/shm
 
       tmpfs:
         type: emptyDir

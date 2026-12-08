@@ -30,7 +30,7 @@ auxiliary:
   vision:
     provider: litellm
     model: ${SPARK_MODEL}
-    fallback_chain: &auxFallback
+    fallback_chain:
       - provider: opencode-go
         model: glm-5.3-flash
   # Keep short, prefix-less side calls off Inkling so they don't invalidate a
@@ -88,7 +88,6 @@ dashboard:
 webapp:
   enabled: true
   host: 0.0.0.0
-  port: 9120
   public_url: https://hermes-app.${LOCAL_DOMAIN}
 # Set here, not with WEBHOOK_ENABLED: `hermes webhook subscribe` only reads this file. No global secret, so every
 # route needs its own; subscribe generates one into /opt/data/webhook_subscriptions.json.
@@ -109,10 +108,7 @@ mcp_servers:
     sampling:
       enabled: false
 terminal:
-  backend: local
   cwd: /opt/data/workspace
-  timeout: 180
-  persistent_shell: true
   env_passthrough:
     - MISE_CACHE_DIR
     - MISE_CONFIG_DIR
@@ -130,8 +126,6 @@ memory:
 sessions:
   # Keep state.db from growing unbounded on the 10 GiB PVC from recurring cron sessions.
   auto_prune: true
-  retention_days: 90
-  vacuum_after_prune: true
 cron:
   # Add scheduled job messages into the chat history so replies to them have context.
   mirror_delivery: true
@@ -160,7 +154,6 @@ approvals:
     - "git push -f *"
     - "git reset --hard*"
 compression:
-  enabled: true
   # Let Discord and webapp users see when a compression pass runs instead of looking stalled.
   progress_notices: true
   # A prompt cache miss near the window is ~5 min of prefill (~1,500 tok/s on Inkling), so compress well before that.
@@ -173,7 +166,6 @@ tool_loop_guardrails:
 display:
   streaming: true
   tool_progress: true
-  show_reasoning: true
   skin: mono
   # Inject follow-up messages mid-turn instead of cancelling an in-progress run.
   busy_input_mode: steer
@@ -204,7 +196,7 @@ command_allowlist:
 privacy:
   redact_pii: true
 platform_toolsets:
-  cli:
+  cli: &toolsets
     - browser
     - clarify
     - delegation
@@ -218,37 +210,10 @@ platform_toolsets:
     - video
     - web
     - custodian
-  api_server:
-    - browser
-    - clarify
-    - delegation
-    - file
-    - image_gen
-    - memory
-    - session_search
-    - skills
-    - terminal
-    - todo
-    - video
-    - web
-    - custodian
-  discord:
-    - browser
-    - clarify
-    - delegation
-    - file
-    - image_gen
-    - memory
-    - session_search
-    - skills
-    - terminal
-    - todo
-    - video
-    - web
-    - custodian
+  api_server: *toolsets
+  discord: *toolsets
 plugins:
   # Run third-party Python plugins in a separate supervised process so a crash cannot take down the gateway.
   isolation: host
   enabled:
     - custodian
-  disabled: []

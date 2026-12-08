@@ -91,7 +91,7 @@ spec:
           app:
             image:
               repository: ghcr.io/leejet/stable-diffusion.cpp
-              tag: master-cuda@sha256:98d07b221b70ef8af82ac641db4e6ec8ccbd54020a9f408bbd630211a80b2f9b
+              tag: master-cuda@sha256:a72128d097ebfc0d0d723b295696a8b3e09e878bbae7e45d74fc3147b1c4c0f1
             command:
               - /sd-server
             args:

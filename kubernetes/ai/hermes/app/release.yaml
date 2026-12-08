@@ -77,10 +77,6 @@ spec:
               UV_CACHE_DIR: /opt/cache/uv
               UV_LINK_MODE: copy
               MISE_CACHE_DIR: /opt/cache/mise
-              # Agent-installed tools persist on the data volume under /opt/data/.local.
-              # Managed Python keeps uv tools working when the image's Python changes.
-              npm_config_prefix: /opt/data/.local
-              UV_PYTHON_PREFERENCE: only-managed
               MEMINI_BASE_URL: http://memini.ai.svc.cluster.local:8080
               MEMINI_NAMESPACE: hermes
               API_SERVER_ENABLED: "true"

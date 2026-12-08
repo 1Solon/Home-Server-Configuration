@@ -109,16 +109,6 @@
       }
     },
     {
-      "description": "Mnemosyne Group: mnemosyne-hermes pins a minimum mnemosyne-memory, so both must upgrade together. Wait as long as the hermes-agent image's own 3-day PyPI quarantine",
-      "groupName": "Mnemosyne",
-      "matchDatasources": ["pypi"],
-      "matchPackageNames": ["mnemosyne-hermes", "mnemosyne-memory"],
-      "minimumReleaseAge": "3 days",
-      "group": {
-        "commitMessageTopic": "{{{groupName}}} group"
-      }
-    },
-    {
       "description": "The kopiur-crds GitRepository tag is tracked by its home-operations/kopiur annotation; skip the duplicate Flux detection",
       "matchManagers": ["flux"],
       "matchDepNames": ["kopiur-crds"],
@@ -231,6 +221,16 @@
         "(?:^|\\n)[ \\t]+-[ \\t]+npx\\n[ \\t]+args:\\n[ \\t]+-[ \\t]+-y\\n[ \\t]+-[ \\t]+\"?(?<depName>(?:@[^/\\s\"]+/)?[^@\\s\"]+)@(?<currentValue>\\d[^\\s\"]*)\"?"
       ],
       "datasourceTemplate": "npm"
+    },
+    {
+      "description": "Track OCI image volumes in bjw-s app-template persistence blocks",
+      "customType": "regex",
+      "managerFilePatterns": ["/^kubernetes/.+\\.ya?ml$/"],
+      "matchStrings": [
+        "type:[ \\t]+image\\r?\\n[ \\t]+image:[ \\t]+[\"']?(?<depName>[^\\s\"'@]+):(?<currentValue>[^\\s\"':@]+)(?:@(?<currentDigest>sha256:[a-fA-F0-9]{64}))?[\"']?"
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "docker"
     },
     {
       "description": "Process annotated dependencies",

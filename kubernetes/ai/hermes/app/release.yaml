@@ -358,7 +358,6 @@ spec:
       # Read-only mise binary from its OCI image so the agent can install CLI tools persistently into /opt/data.
       mise:
         type: image
-        # renovate: datasource=docker depName=ghcr.io/jdx/mise
         image: ghcr.io/jdx/mise:2026.12.5@sha256:afb28a46627138fce24ecdb91bf0747ace1f2b23285c2fa3a4d1c2d537036b50
         advancedMounts:
           hermes:

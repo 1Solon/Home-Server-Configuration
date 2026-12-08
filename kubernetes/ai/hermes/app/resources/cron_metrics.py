@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import time
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -144,6 +145,9 @@ class MetricsHandler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
+    # As PID 1, Linux ignores SIGTERM unless a handler is registered.
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, lambda *_: os._exit(0))
     server = ThreadingHTTPServer(("0.0.0.0", PORT), MetricsHandler)
     server.serve_forever()
 

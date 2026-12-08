@@ -25,7 +25,7 @@ spec:
   values:
     defaultPodOptions:
       automountServiceAccountToken: false
-      terminationGracePeriodSeconds: 600
+      terminationGracePeriodSeconds: 120
       # Tools installed onto the PVC are architecture-specific.
       nodeSelector:
         kubernetes.io/arch: arm64

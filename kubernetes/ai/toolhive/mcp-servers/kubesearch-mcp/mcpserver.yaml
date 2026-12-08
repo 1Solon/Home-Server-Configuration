@@ -20,5 +20,17 @@ spec:
       memory: 64Mi
     limits:
       memory: 256Mi
+  # ToolHive runs the server with a read-only root filesystem, so mount a writable directory for SQLite and its repo cache.
+  podTemplateSpec:
+    spec:
+      containers:
+        - name: mcp
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          emptyDir:
+            sizeLimit: 1Gi
   groupRef:
     name: mcp-tools

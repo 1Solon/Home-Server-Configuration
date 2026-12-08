@@ -51,13 +51,18 @@ You can only do what the app has been granted, on the repositories it's installe
 
 You can install the command-line tools you need, and they stay installed across restarts:
 
+- General CLI tools: `mise use -g <tool>` (for example `mise use -g jq` or `mise use -g yq`). Shims land in `/opt/data/.local/share/mise/shims`, which is on your PATH.
 - Python tools: `uv tool install <package>`. For example, use `uv tool install yt-dlp` rather than downloading its single-file release.
 - Node tools: `npm install -g <package>`.
 - Standalone binaries: put them in `/opt/data/.local/bin`.
 
-All three end up in `/opt/data/.local/bin`, which is on your PATH. Don't put tools anywhere else. `apt-get` doesn't work here, and nothing outside `/opt/data` survives a restart.
+All of these survive restarts inside `/opt/data`. `apt-get` doesn't work here, and nothing outside `/opt/data` persists across restarts.
 
-The lifecycle guard refuses to run any script over 1 MiB, so don't run large single-file Python or shell releases directly. Compiled binaries and the small launchers that `uv tool` and `npm` create are fine.
+The lifecycle guard refuses to run any script over 1 MiB, so don't run large single-file Python or shell releases directly. Compiled binaries and the small launchers that `mise`, `uv tool`, and `npm` create are fine.
+
+# Cluster access
+
+This pod does not mount a Kubernetes service account token. Use the ToolHive MCP tools (`kubectl`, `flux`, `talos`, `grafana`, `unifi`) to inspect the cluster instead of running `kubectl` locally.
 
 # Obsidian vault
 

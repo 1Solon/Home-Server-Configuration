@@ -1,4 +1,8 @@
 ---
+# Mounted read-only at /etc/hermes/config.yaml so these settings stay pinned
+# over /opt/data/config.yaml while runtime preferences remain on the volume.
+timezone: "${TZ}"
+unauthorized_dm_behavior: ignore
 group_sessions_per_user: true
 model:
   provider: litellm
@@ -15,6 +19,7 @@ providers:
     key_env: LITELLM_API_KEY
     default_model: ${SPARK_MODEL}
     context_length: ${SPARK_MODEL_CONTEXT}
+    session_affinity_header: x-litellm-session-id
     models:
       ${SPARK_MODEL}:
         supports_vision: true
@@ -51,6 +56,7 @@ image_gen:
 web:
   search_backend: searxng
   extract_backend: firecrawl
+  keyless_fallback: false
 browser:
   cdp_url: ws://browserless.ai.svc.cluster.local:3000
 tools:
@@ -97,11 +103,23 @@ mcp_servers:
     url: http://vmcp-mcp-gateway-internal.ai.svc.cluster.local:4483/mcp
     timeout: 180
     connect_timeout: 30
+    # Drop unused resource/prompt schemas (~350 tokens per turn on the Sparks).
+    tools:
+      resources: false
+      prompts: false
+    sampling:
+      enabled: false
 terminal:
   backend: local
   cwd: /opt/data/workspace
   timeout: 180
   persistent_shell: true
+  env_passthrough:
+    - MISE_CACHE_DIR
+    - MISE_CONFIG_DIR
+    - MISE_DATA_DIR
+    - MISE_STATE_DIR
+    - SEARXNG_URL
   shell_init_files:
     - /opt/terminal/profile.sh
 memory:
@@ -115,10 +133,23 @@ sessions:
   auto_prune: true
   retention_days: 90
   vacuum_after_prune: true
+cron:
+  # Add scheduled job messages into the chat history so replies to them have context.
+  mirror_delivery: true
+  wrap_response: false
+gateway:
+  # Include timestamps on incoming messages so long chats stay aware of the current date.
+  message_timestamps:
+    enabled: true
+skills:
+  # Run the security scanner on skills created by the agent itself.
+  guard_agent_created: true
 updates:
   # Image updates are managed by Renovate and Flux.
   check: false
 approvals:
+  # Ask a human in chat instead of letting an auxiliary model auto-approve commands.
+  mode: manual
   destructive_slash_confirm: false
   # Restrict dangerous-command approvals strictly to Saul's Discord user ID on this multi-user bot.
   approvers:
@@ -150,9 +181,17 @@ display:
 agent:
   # Inkling supports minimal through max; high gives deeper reasoning without stalling on max.
   reasoning_effort: high
+  # Give active turns time to finish during rolling restarts.
+  restart_drain_timeout: 60
   # auto turns images into text descriptions whenever auxiliary.vision is set, so the main model never sees them.
   # native hands them to the model directly; set it back to auto before /model to a text-only model.
   image_input_mode: native
+  # Unlike SOUL.md, this note is also passed to delegate_task subagents.
+  environment_hint: >-
+    Use the ToolHive MCP tools (kubectl, flux, talos, github, grafana, unifi) for cluster and
+    GitHub inspection; this pod has no Kubernetes service account token mounted. Always verify
+    live cluster or GitHub state instead of relying on cached files or old clones. Keep temporary
+    scratch work inside /opt/data.
 vision:
   # Inkling caps requests at 4 images (--vision-max-images); Hermes replays up to
   # 2*keep - 1 images before dropping a batch, so keep=2 caps replayed images at 3.
@@ -208,11 +247,9 @@ platform_toolsets:
     - video
     - web
     - custodian
-# Set here because init-config rewrites this file on every start, which undoes `hermes plugins enable`.
 plugins:
   # Run third-party Python plugins in a separate supervised process so a crash cannot take down the gateway.
   isolation: host
   enabled:
     - custodian
   disabled: []
-_config_version: 56

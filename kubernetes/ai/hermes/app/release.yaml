@@ -24,12 +24,15 @@ spec:
       retries: 3
   values:
     defaultPodOptions:
-      automountServiceAccountToken: true
+      automountServiceAccountToken: false
       terminationGracePeriodSeconds: 600
       # Tools installed onto the PVC are architecture-specific.
       nodeSelector:
         kubernetes.io/arch: arm64
       securityContext:
+        runAsNonRoot: true
+        runAsUser: 10000
+        runAsGroup: 10000
         fsGroup: 10000
         fsGroupChangePolicy: OnRootMismatch
         seccompProfile: { type: RuntimeDefault }
@@ -39,135 +42,44 @@ spec:
         strategy: Recreate
         annotations:
           reloader.stakater.com/auto: "true"
-        serviceAccount:
-          identifier: *app
-        initContainers:
-          install-tools:
-            dependsOn: init-config
-            image:
-              repository: nousresearch/hermes-agent
-              tag: v0.23.6@sha256:0baca7f8fc79c3cac0b06d3537e8d2e98b5ee1283f2d7d73a763d42cabfa579b
-            command:
-              - /bin/bash
-              - -c
-              - |
-                set -euo pipefail
-                P=/opt/data/.local
-                # Pin as a pair: mnemosyne-hermes declares a floor on
-                # mnemosyne-memory, not an exact pin, so a free uv pick can
-                # land a broken combination (0.7.0-0.7.2 + 3.x failed every
-                # memory tool call with an ImportError). 0.7.7 requires
-                # mnemosyne-memory>=4.0.0.
-                # renovate: datasource=pypi depName=mnemosyne-hermes
-                MNEMOSYNE_HERMES=0.7.7
-                # renovate: datasource=pypi depName=mnemosyne-memory
-                MNEMOSYNE_MEMORY=4.0.0
-                MNEMOSYNE_VENV="$P/mnemosyne"
-                # The image keeps uv off PATH (as of v0.23.0), in a directory
-                # named for its version and architecture.
-                UV=$(echo /opt/hermes/tools/uv-*/uv)
-                # Rebuild the venv when the image's Python changes (3.13 to
-                # 3.14 by v0.23.0); packages built for the old one won't import.
-                PY_VERSION='import sys; print(sys.version_info[:2])'
-                if [ "$("$MNEMOSYNE_VENV/bin/python" -c "$PY_VERSION" 2>/dev/null)" != "$(/opt/hermes/.venv/bin/python -c "$PY_VERSION")" ]; then
-                  rm -rf "$MNEMOSYNE_VENV"
-                  "$UV" venv --python /opt/hermes/.venv/bin/python "$MNEMOSYNE_VENV"
-                fi
-                if ! "$MNEMOSYNE_VENV/bin/python" -c "import importlib.metadata as m; assert m.version('mnemosyne-hermes') == '$MNEMOSYNE_HERMES'; assert m.version('mnemosyne-memory') == '$MNEMOSYNE_MEMORY'" 2>/dev/null; then
-                  # The hermes-agent image quarantines PyPI uploads for 3
-                  # days (exclude-newer in its bundled pyproject.toml), so
-                  # fresh mnemosyne releases can't resolve straight away.
-                  # Deliberately bypassed here: both packages are exact-pinned
-                  # above, so the quarantine buys nothing for this install.
-                  UV_EXCLUDE_NEWER="0 days" "$UV" pip install --python "$MNEMOSYNE_VENV/bin/python" --upgrade \
-                    "mnemosyne-hermes==$MNEMOSYNE_HERMES" \
-                    "mnemosyne-memory[embeddings]==$MNEMOSYNE_MEMORY"
-                fi
-
-                rm -rf /opt/data/plugins/mnemosyne
-                HERMES_HOME=/opt/data "$MNEMOSYNE_VENV/bin/mnemosyne-hermes" install \
-                  --mode wrapper \
-                  --python "$MNEMOSYNE_VENV/bin/python"
-                HERMES_HOME=/opt/data "$MNEMOSYNE_VENV/bin/mnemosyne-hermes" status
-                mkdir -p /opt/data/mnemosyne /opt/data/.local/bin
-                # uv sits in a versioned directory off PATH; relink each start so the agent can `uv tool install`.
-                ln -sfn "$UV" /opt/data/.local/bin/uv
-                ln -sfn "$(dirname "$UV")/uvx" /opt/data/.local/bin/uvx
-            env:
-              UV_CACHE_DIR: /opt/cache/uv
-              UV_LINK_MODE: copy
-            securityContext:
-              runAsUser: 10000
-              runAsGroup: 10000
-              runAsNonRoot: true
-              allowPrivilegeEscalation: false
-              capabilities:
-                drop:
-                  - ALL
-          init-config:
-            image:
-              repository: nousresearch/hermes-agent
-              tag: &hermesTag v0.23.6@sha256:0baca7f8fc79c3cac0b06d3537e8d2e98b5ee1283f2d7d73a763d42cabfa579b
-            command:
-              - /bin/bash
-              - -c
-              - |
-                set -eu
-                cp /desired/{config.yaml,SOUL.md} /staging/
-                touch /staging/.env /opt/data/.env
-                sed '/^[[:space:]]*API_SERVER_KEY[[:space:]]*=/d' /opt/data/.env > /staging/.env.clean
-                HERMES_HOME=/staging HOME=/staging /opt/hermes/.venv/bin/python -c 'from hermes_cli.config import migrate_config; migrate_config(interactive=False,quiet=False)'
-                # Made here so subPath mounts aren't created root-owned by the kubelet.
-                mkdir -p /opt/data/obsidian /opt/data/.livesync-bridge/location_data /opt/data/cache/uv
-                chown 10000:10000 /opt/data/obsidian /opt/data/.livesync-bridge /opt/data/.livesync-bridge/location_data /opt/data/cache/uv
-                # Ensure directories used by install-tools (which runs as uid 10000) are owned by hermes.
-                mkdir -p /opt/data/mnemosyne /opt/data/.local/bin /opt/data/.local/mnemosyne /opt/data/plugins
-                chown -R 10000:10000 /opt/data/mnemosyne /opt/data/.local/bin /opt/data/.local/mnemosyne
-                chown 10000:10000 /opt/data/plugins
-                for p in /opt/data/plugins/mnemosyne /opt/data/plugins/.mnemosyne-profile-links.json; do
-                  [ -e "$p" ] && chown -R 10000:10000 "$p"
-                done
-                mkdir -p /opt/data/workspace
-                chown 0:0 /opt/data/workspace
-                chmod 750 /opt/data/workspace
-                chown 10000:10000 /opt/data/workspace
-                for f in config.yaml SOUL.md; do
-                  rm -f "/opt/data/.$f.new"
-                  install -m 600 "/staging/$f" "/opt/data/.$f.new"
-                  chown 10000:10000 "/opt/data/.$f.new"
-                  mv -f "/opt/data/.$f.new" "/opt/data/$f"
-                done
-                rm -f /opt/data/.env.new
-                install -m 600 /staging/.env.clean /opt/data/.env.new
-                chown 10000:10000 /opt/data/.env.new
-                mv -f /opt/data/.env.new /opt/data/.env
-            securityContext:
-              runAsUser: 0
-              runAsGroup: 0
-              runAsNonRoot: false
-              allowPrivilegeEscalation: false
-              readOnlyRootFilesystem: true
-              capabilities:
-                drop:
-                  - ALL
-                add:
-                  - CHOWN
-                  - DAC_OVERRIDE
         containers:
           app:
             image:
               repository: nousresearch/hermes-agent
-              tag: *hermesTag
-            args: ["gateway", "run"]
+              tag: &hermesTag v0.23.6@sha256:0baca7f8fc79c3cac0b06d3537e8d2e98b5ee1283f2d7d73a763d42cabfa579b
+            # Run config migration and dependency refresh before s6 starts: stage2-hook.sh invokes
+            # both through s6-setuidgid, which fails when running as a non-root user.
+            command:
+              - /bin/sh
+              - -c
+              - |
+                set -eu
+                [ ! -f /opt/data/config.yaml ] || /opt/hermes/.venv/bin/python /opt/hermes/scripts/docker_config_migrate.py
+                /opt/hermes/.venv/bin/python -c '
+                from pathlib import Path
+                from hermes_cli.runtime_state import collect_generations
+                from pm.environments import install_state_dir
+                from pm.recovery import refresh_dependencies
+                from pm.runtime import collect_runtime_generations
+                root = Path("/opt/hermes")
+                print("[boot] dependency environment:", refresh_dependencies(root))
+                collect_generations(root)
+                collect_runtime_generations(install_state_dir(root) / "pm-runtime")
+                ' || true
+                exec /opt/hermes/docker/entrypoint-dispatch.sh gateway run
             env:
               TZ: "${TZ}"
+              HOME: /opt/data
               HERMES_HOME: /opt/data
+              HERMES_WRITE_SAFE_ROOT: /opt/data
+              # Required by s6-overlay when running non-root with a writable /run emptyDir in Kubernetes.
+              S6_YES_I_WANT_A_WORLD_WRITABLE_RUN_BECAUSE_KUBERNETES: "1"
               LITELLM_API_KEY:
                 valueFrom:
                   secretKeyRef:
                     name: litellm-hermes-key
                     key: key
-              PATH: &path /opt/hermes/bin:/opt/hermes/.venv/bin:/opt/data/.local/mnemosyne/bin:/opt/data/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+              PATH: &path /opt/hermes/bin:/opt/hermes/.venv/bin:/opt/data/.local/bin:/opt/data/.local/share/mise/shims:/opt/mise:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
               # The terminal's login shell resets PATH from /etc/profile;
               # resources/profile.sh restores it from CONTAINER_PATH.
               CONTAINER_PATH: *path
@@ -178,26 +90,16 @@ spec:
               npm_config_cache: /opt/cache/npm
               UV_CACHE_DIR: /opt/cache/uv
               UV_LINK_MODE: copy
-              # Agent-installed tools persist on the data volume: `npm -g` and `uv tool` both land in
-              # /opt/data/.local/bin. Managed Python keeps uv tools working when the image's Python changes.
+              MISE_CACHE_DIR: /opt/cache/mise
+              # Agent-installed tools persist on the data volume: mise, npm -g, and uv tool all land under /opt/data/.local.
+              # Managed Python keeps uv tools working when the image's Python changes.
+              MISE_CONFIG_DIR: /opt/data/.config/mise
+              MISE_DATA_DIR: /opt/data/.local/share/mise
+              MISE_STATE_DIR: /opt/data/.local/state/mise
               npm_config_prefix: /opt/data/.local
               UV_PYTHON_PREFERENCE: only-managed
-              MNEMOSYNE_HOME: /opt/data/mnemosyne
-              # Summarise and extract facts through Hermes' auxiliary model.
-              MNEMOSYNE_HOST_LLM_ENABLED: "true"
-              MNEMOSYNE_HOST_LLM_TIMEOUT: "60"
-              # Stop Mnemosyne from re-capturing Hermes's own compressed summaries, catch contradicting facts,
-              # and use 4-voice RRF recall now that embeddings run on kube5's GPU.
-              MNEMOSYNE_SELF_ECHO_ENABLED: "1"
-              MNEMOSYNE_LLM_CONFLICT_DETECTION: "true"
-              MNEMOSYNE_POLYPHONIC_RECALL: "true"
-              # Use kube5's EmbeddingGemma 2 service instead of local CPU fastembed.
-              # Leave MNEMOSYNE_EMBEDDING_API_KEY unset: Mnemosyne refuses to send keys over plain HTTP.
-              MNEMOSYNE_EMBEDDING_API_URL: http://embeddinggemma-2.ai.svc.cluster.local:8080/v1
-              MNEMOSYNE_EMBEDDING_MODEL: embeddinggemma-2
-              MNEMOSYNE_EMBEDDING_DIM: "768"
-              MNEMOSYNE_EMBEDDING_QUERY_PREFIX: "task: search result | query: "
-              MNEMOSYNE_EMBEDDING_DOC_PREFIX: "title: none | text: "
+              MEMINI_BASE_URL: http://memini.ai.svc.cluster.local:8080
+              MEMINI_NAMESPACE: hermes
               API_SERVER_ENABLED: "true"
               API_SERVER_HOST: "0.0.0.0"
               API_SERVER_PORT: &apiPort 8642
@@ -233,13 +135,20 @@ spec:
                 containerPort: &webhookPort 8644
                 protocol: TCP
             probes:
+              # Check both the API health endpoint and the cron ticker heartbeat (rewritten every 60s)
+              # so a stuck scheduler loop triggers a restart even if HTTP still answers.
               liveness:
                 enabled: true
                 custom: true
                 spec:
-                  httpGet:
-                    path: /health
-                    port: *apiPort
+                  exec:
+                    command:
+                      - /bin/sh
+                      - -c
+                      - >-
+                        curl -fsS http://127.0.0.1:8642/health >/dev/null &&
+                        hb=$(cut -d. -f1 /opt/data/cron/ticker_heartbeat) &&
+                        [ $(( $(date +%s) - hb )) -lt 300 ]
                   periodSeconds: 30
                   timeoutSeconds: 5
                   failureThreshold: 6
@@ -257,16 +166,71 @@ spec:
                 custom: true
                 spec:
                   exec:
-                    command: [sh, -c, "curl --fail-early -fsS http://127.0.0.1:8642/health http://127.0.0.1:9119/ http://127.0.0.1:9120/api/health >/dev/null"]
+                    command: [sh, -c, "curl --fail-early -fsS http://127.0.0.1:8642/health http://127.0.0.1:9119/ http://127.0.0.1:9120/api/health >/dev/null && test -f /opt/data/cron/ticker_heartbeat"]
                   periodSeconds: 5
                   timeoutSeconds: 5
                   failureThreshold: 60
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
             resources:
               requests:
                 cpu: 250m
                 memory: 1Gi
               limits:
                 memory: 4Gi
+          # Serves Prometheus metrics for Hermes scheduled jobs and the cron ticker heartbeat.
+          cron-metrics:
+            image:
+              repository: nousresearch/hermes-agent
+              tag: *hermesTag
+            command:
+              - /opt/hermes/.venv/bin/python
+              - /opt/cron-metrics/cron_metrics.py
+            env:
+              TZ: "${TZ}"
+              HERMES_CRON_DIR: /opt/data/cron
+              METRICS_PORT: &metricsPort 9121
+            ports:
+              - name: metrics
+                containerPort: *metricsPort
+                protocol: TCP
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: *metricsPort
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: *metricsPort
+                  periodSeconds: 15
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+            resources:
+              requests:
+                cpu: 5m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
           # Keeps a decrypted copy of the Obsidian vault (Self-hosted LiveSync on CouchDB) at /opt/data/obsidian,
           # in both directions. Upstream publishes no image, so this fetches the pinned source and installs its
           # locked dependencies on start, which is all upstream's Dockerfile does.
@@ -338,21 +302,33 @@ spec:
         ports:
           api:
             port: *apiPort
+          metrics:
+            port: *metricsPort
       dashboard:
         controller: *app
         ports:
           http:
             port: 9119
+            appProtocol: kubernetes.io/wss
       webapp:
         controller: *app
         ports:
           http:
             port: *webappPort
+            appProtocol: kubernetes.io/wss
       webhook:
         controller: *app
         ports:
           http:
             port: *webhookPort
+
+    serviceMonitor:
+      app:
+        serviceName: hermes-app
+        endpoints:
+          - port: metrics
+            path: /metrics
+            interval: 30s
 
     route:
       app:
@@ -415,10 +391,10 @@ spec:
           hermes:
             app:
               - path: /opt/data
-            init-config:
-              - path: /opt/data
-            install-tools:
-              - path: /opt/data
+            cron-metrics:
+              - path: /opt/data/cron
+                subPath: cron
+                readOnly: true
             obsidian-bridge:
               - path: /vault
                 subPath: obsidian
@@ -431,15 +407,31 @@ spec:
         advancedMounts:
           hermes:
             app:
+              # Managed scope overlay: deep-merged over /opt/data/config.yaml on load and stripped on save.
+              - path: /etc/hermes/config.yaml
+                subPath: config.yaml
+                readOnly: true
+              - path: /opt/data/SOUL.md
+                subPath: SOUL.md
+                readOnly: true
               - path: /opt/terminal/profile.sh
                 subPath: profile.sh
                 readOnly: true
-            init-config:
-              - path: /desired/config.yaml
-                subPath: config.yaml
+            cron-metrics:
+              - path: /opt/cron-metrics/cron_metrics.py
+                subPath: cron_metrics.py
                 readOnly: true
-              - path: /desired/SOUL.md
-                subPath: SOUL.md
+
+      # Read-only mise binary from its OCI image so the agent can install CLI tools persistently into /opt/data.
+      mise:
+        type: image
+        # renovate: datasource=docker depName=ghcr.io/jdx/mise
+        image: ghcr.io/jdx/mise:2026.12.5@sha256:afb28a46627138fce24ecdb91bf0747ace1f2b23285c2fa3a4d1c2d537036b50
+        advancedMounts:
+          hermes:
+            app:
+              - path: /opt/mise
+                subPath: usr/local/bin
                 readOnly: true
 
       # The GitHub App Milton acts as on GitHub. Milton keeps its own sign-in tooling on the data volume.
@@ -471,12 +463,13 @@ spec:
             obsidian-bridge:
               - path: /opt/bridge
 
-      config-staging:
+      # Writable runtime directory needed by s6-overlay when the root filesystem is read-only.
+      run:
         type: emptyDir
         advancedMounts:
           hermes:
-            init-config:
-              - path: /staging
+            app:
+              - path: /run
 
       cache:
         type: emptyDir
@@ -489,9 +482,6 @@ spec:
               # Hermes's package manager ignores UV_CACHE_DIR and seeds its own wheel cache here (~2 GiB).
               - path: /opt/data/cache/uv
                 subPath: pm-uv
-            install-tools:
-              - path: /opt/cache
-                subPath: tools
 
       shm:
         type: emptyDir
@@ -508,12 +498,3 @@ spec:
           hermes:
             app:
               - path: /tmp
-            init-config:
-              - path: /tmp
-                subPath: init-config
-            install-tools:
-              - path: /tmp
-                subPath: install-tools
-
-    serviceAccount:
-      hermes: {}

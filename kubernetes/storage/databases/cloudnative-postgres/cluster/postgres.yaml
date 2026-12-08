@@ -50,6 +50,11 @@ spec:
         login: true
         passwordSecret:
           name: grafana-postgres-role
+      - name: memini
+        ensure: present
+        login: true
+        passwordSecret:
+          name: memini-postgres-role
   postgresql:
     shared_preload_libraries:
       - pgaudit

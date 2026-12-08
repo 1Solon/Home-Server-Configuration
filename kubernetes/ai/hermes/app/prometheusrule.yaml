@@ -1,0 +1,61 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: hermes-rules
+spec:
+  groups:
+    - name: hermes.rules
+      rules:
+        # Limit to jobs that ran in the last hour so a transient error on a daily or weekly
+        # job doesn't keep alerting until the next scheduled run.
+        - alert: HermesCronJobFailed
+          expr: |-
+            hermes_cron_last_status_ok == 0
+              and on (id, name) (hermes_cron_enabled == 1 or hermes_cron_completed == 1)
+              unless on (id, name) hermes_cron_paused == 1
+              and on (id, name) (time() - hermes_cron_last_run_timestamp_seconds) < 3600
+          for: 15m
+          annotations:
+            summary: >-
+              Hermes scheduled job {{ $labels.name }} ({{ $labels.id }}) failed in the last hour
+          labels:
+            severity: warning
+
+        # Delivery can fail even when the job itself succeeds, leaving output missing without an error status.
+        - alert: HermesCronDeliveryFailed
+          expr: |-
+            hermes_cron_delivery_failed == 1
+              and on (id, name) (hermes_cron_enabled == 1 or hermes_cron_completed == 1)
+              unless on (id, name) hermes_cron_paused == 1
+              and on (id, name) (time() - hermes_cron_last_run_timestamp_seconds) < 21600
+          for: 15m
+          annotations:
+            summary: >-
+              Hermes scheduled job {{ $labels.name }} ({{ $labels.id }}) could not deliver its output in the last 6 hours
+          labels:
+            severity: warning
+
+        # One hour of slack avoids noise when a long-running job overlaps the next slot.
+        - alert: HermesCronOverdue
+          expr: |-
+            hermes_cron_overdue_seconds > 3600
+          for: 15m
+          annotations:
+            summary: >-
+              Hermes scheduled job {{ $labels.name }} is more than an hour past its next scheduled run
+          labels:
+            severity: warning
+
+        # The gateway writes ticker_heartbeat every 60 seconds; if it stops updating, scheduled jobs won't fire.
+        - alert: HermesCronTickerStale
+          expr: |-
+            (time() - hermes_cron_ticker_heartbeat_timestamp_seconds) > 300
+              or absent(hermes_cron_ticker_heartbeat_timestamp_seconds)
+          for: 5m
+          annotations:
+            summary: >-
+              Hermes cron scheduler heartbeat is stale or missing
+          labels:
+            severity: warning

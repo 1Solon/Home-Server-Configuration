@@ -1,0 +1,41 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: &name memini-postgres-role
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword-connect
+  target:
+    name: *name
+    template:
+      # CNPG managed roles only accept basic-auth Secrets.
+      type: kubernetes.io/basic-auth
+      metadata:
+        labels:
+          cnpg.io/reload: "true"
+      data:
+        username: memini
+        password: "{{ .MEMINI_POSTGRES_PASSWORD }}"
+  dataFrom:
+    - extract:
+        key: memini
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/postgresql.cnpg.io/database_v1.json
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: memini
+spec:
+  name: memini
+  owner: memini
+  cluster:
+    name: postgres
+  # Pre-install vector and VectorChord as superuser so memini can connect as a regular role.
+  extensions:
+    - name: vector
+      ensure: present
+    - name: vchord
+      ensure: present

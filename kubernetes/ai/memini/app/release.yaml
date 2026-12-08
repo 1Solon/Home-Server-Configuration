@@ -1,0 +1,102 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app memini
+spec:
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: memini
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      strategy: rollback
+      retries: 3
+  values:
+    global:
+      fullnameOverride: *app
+    controllers:
+      main:
+        type: deployment
+        replicas: 1
+        annotations:
+          reloader.stakater.com/auto: "true"
+        pod:
+          securityContext:
+            seccompProfile:
+              type: RuntimeDefault
+        containers:
+          main:
+            env:
+              TZ: "${TZ}"
+              MEMINI_BACKEND: postgres
+              MEMINI_POSTGRES_DSN:
+                valueFrom:
+                  secretKeyRef:
+                    name: *app
+                    key: MEMINI_POSTGRES_DSN
+              # Use kube5's EmbeddingGemma 2 service; memini degrades to keyword recall if kube5 reboots.
+              MEMINI_EMBED_BASE_URL: http://embeddinggemma-2.ai.svc.cluster.local:8080/v1
+              MEMINI_EMBED_MODEL: embeddinggemma-2
+              MEMINI_EMBED_DIMS: "768"
+              # EmbeddingGemma 2's retrieval prompts; trailing spaces are required.
+              MEMINI_EMBED_QUERY_PREFIX: "task: search result | query: "
+              MEMINI_EMBED_DOC_PREFIX: "title: none | text: "
+              MEMINI_REEMBED_ON_MODEL_CHANGE: "true"
+              MEMINI_EMBED_MAX_ITEM_CHARS: "4000"
+              # Route background fact distillation and contradiction resolution off the Sparks.
+              MEMINI_LLM_BASE_URL: https://opencode.ai/zen/go/v1
+              MEMINI_LLM_MODEL: glm-5.3-flash
+              MEMINI_LLM_API_KEY:
+                valueFrom:
+                  secretKeyRef:
+                    name: *app
+                    key: MEMINI_LLM_API_KEY
+              # Keep durable memories for 60 days without recall before demoting them.
+              MEMINI_DEMOTE_AFTER: 1440h
+              MEMINI_TOMBSTONE_TTL: 720h
+            probes:
+              # Allow time for startup re-embedding if the embedding model ever changes.
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: 8080
+                  periodSeconds: 10
+                  failureThreshold: 60
+            resources:
+              requests:
+                cpu: 25m
+                memory: 64Mi
+              limits:
+                memory: 512Mi
+    persistence:
+      data:
+        enabled: false
+    serviceMonitor:
+      main:
+        enabled: true
+    prometheusRule:
+      enabled: true
+    route:
+      ui:
+        enabled: true
+        annotations:
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/name: Memini
+          gethomepage.dev/description: Shared memory store for AI agents
+          gethomepage.dev/group: AI
+          gethomepage.dev/pod-selector: app.kubernetes.io/name=memini
+        parentRefs:
+          - name: envoy-internal
+            namespace: networking
+            sectionName: https
+        hostnames:
+          - "memini.${LOCAL_DOMAIN}"

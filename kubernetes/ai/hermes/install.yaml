@@ -11,6 +11,7 @@ spec:
   dependsOn:
     - name: firecrawl
     - name: litellm
+    - name: memini
     - name: toolhive-config
     - name: kopiur-repository-ai
       namespace: flux-system

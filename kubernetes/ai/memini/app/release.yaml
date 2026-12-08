@@ -93,6 +93,7 @@ spec:
           gethomepage.dev/name: Memini
           gethomepage.dev/description: Shared memory store for AI agents
           gethomepage.dev/group: AI
+          gethomepage.dev/icon: mdi-brain
           gethomepage.dev/pod-selector: app.kubernetes.io/name=memini
         parentRefs:
           - name: envoy-internal

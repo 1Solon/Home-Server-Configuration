@@ -24,9 +24,6 @@ spec:
       namespace: garage
     - group: gateway.envoyproxy.io
       kind: SecurityPolicy
-      namespace: home-dashboard
-    - group: gateway.envoyproxy.io
-      kind: SecurityPolicy
       namespace: home-media
     - group: gateway.envoyproxy.io
       kind: SecurityPolicy

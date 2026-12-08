@@ -54,6 +54,12 @@ spec:
               MEMINI_LLM_MODEL: ${SPARK_MODEL}
               # Keep background reasoning short so JSON responses stay fast and don't hit the token limit.
               MEMINI_LLM_EXTRA_BODY: '{"reasoning_effort":"low"}'
+              # Smaller batches keep Inkling's JSON-mode importance scoring reliable.
+              MEMINI_ASSESS_BATCH: "5"
+              # Rerank the top 20 hybrid recall candidates with the local LLM.
+              MEMINI_RERANK: llm
+              MEMINI_RERANK_POOL: "20"
+              MEMINI_RERANK_TIMEOUT: 20s
               MEMINI_LLM_API_KEY:
                 valueFrom:
                   secretKeyRef:

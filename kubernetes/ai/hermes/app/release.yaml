@@ -59,9 +59,6 @@ spec:
                 exec /opt/hermes/docker/entrypoint-dispatch.sh gateway run
             env:
               TZ: "${TZ}"
-              HOME: /opt/data
-              HERMES_HOME: /opt/data
-              HERMES_WRITE_SAFE_ROOT: /opt/data
               # Required by s6-overlay when running non-root with a writable /run emptyDir in Kubernetes.
               S6_YES_I_WANT_A_WORLD_WRITABLE_RUN_BECAUSE_KUBERNETES: "1"
               LITELLM_API_KEY:
@@ -73,7 +70,6 @@ spec:
               # The terminal's login shell resets PATH from /etc/profile;
               # resources/profile.sh restores it from CONTAINER_PATH.
               CONTAINER_PATH: *path
-              TERM: xterm-256color
               # Keep download caches off the data volume. They can be
               # refetched, so there's no point copying them three times and
               # backing them up. uv can't hardlink across volumes, so it copies.
@@ -81,24 +77,18 @@ spec:
               UV_CACHE_DIR: /opt/cache/uv
               UV_LINK_MODE: copy
               MISE_CACHE_DIR: /opt/cache/mise
-              # Agent-installed tools persist on the data volume: mise, npm -g, and uv tool all land under /opt/data/.local.
+              # Agent-installed tools persist on the data volume under /opt/data/.local.
               # Managed Python keeps uv tools working when the image's Python changes.
-              MISE_CONFIG_DIR: /opt/data/.config/mise
-              MISE_DATA_DIR: /opt/data/.local/share/mise
-              MISE_STATE_DIR: /opt/data/.local/state/mise
               npm_config_prefix: /opt/data/.local
               UV_PYTHON_PREFERENCE: only-managed
               MEMINI_BASE_URL: http://memini.ai.svc.cluster.local:8080
               MEMINI_NAMESPACE: hermes
               API_SERVER_ENABLED: "true"
               API_SERVER_HOST: "0.0.0.0"
-              API_SERVER_PORT: &apiPort 8642
               API_SERVER_CORS_ORIGINS: "https://hermes.${LOCAL_DOMAIN}"
               # Start the gateway automatically on a brand-new volume; ignored once gateway_state.json exists.
               HERMES_GATEWAY_BOOTSTRAP_STATE: "running"
               HERMES_DASHBOARD: "true"
-              HERMES_DASHBOARD_HOST: "0.0.0.0"
-              HERMES_DASHBOARD_PORT: &dashboardPort 9119
               HERMES_DASHBOARD_OIDC_ISSUER: https://sso.${REMOTE_DOMAIN}/application/o/hermes/
               # Authentik only issues a refresh token for offline_access; without one the session ends with the
               # 5-minute access token.
@@ -113,9 +103,9 @@ spec:
                   name: *app
             ports:
               - name: api
-                containerPort: *apiPort
+                containerPort: &apiPort 8642
               - name: dashboard
-                containerPort: *dashboardPort
+                containerPort: &dashboardPort 9119
               - name: webapp
                 containerPort: &webappPort 9120
               - name: webhook
@@ -176,13 +166,9 @@ spec:
             command:
               - /opt/hermes/.venv/bin/python
               - /opt/cron-metrics/cron_metrics.py
-            env:
-              TZ: "${TZ}"
-              HERMES_CRON_DIR: /opt/data/cron
-              METRICS_PORT: &metricsPort 9121
             ports:
               - name: metrics
-                containerPort: *metricsPort
+                containerPort: &metricsPort 9121
             probes:
               liveness:
                 enabled: true
@@ -227,7 +213,6 @@ spec:
             env:
               HOME: /opt/bridge/home
               TMPDIR: /opt/bridge/tmp
-              NO_COLOR: "1"
               DENO_DIR: /opt/bridge/deno
               LSB_CONFIG: /config/config.json
               LSB_HEALTH_FILE: /opt/bridge/health.json

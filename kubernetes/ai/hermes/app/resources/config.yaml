@@ -111,9 +111,6 @@ terminal:
   cwd: /opt/data/workspace
   env_passthrough:
     - MISE_CACHE_DIR
-    - MISE_CONFIG_DIR
-    - MISE_DATA_DIR
-    - MISE_STATE_DIR
     - SEARXNG_URL
   shell_init_files:
     - /opt/terminal/profile.sh

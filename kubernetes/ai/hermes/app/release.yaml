@@ -96,6 +96,7 @@ spec:
               HERMES_DASHBOARD_PUBLIC_URL: https://hermes.${LOCAL_DOMAIN}
               FIRECRAWL_API_URL: http://firecrawl-api.ai.svc.cluster.local:3002
               SEARXNG_URL: http://searxng.ai.svc.cluster.local:8080
+              CAMOFOX_URL: http://camofox.ai.svc.cluster.local:9377
               QWEN_IMAGE_API_KEY: none
               OBSIDIAN_VAULT_PATH: /opt/data/obsidian
             envFrom:

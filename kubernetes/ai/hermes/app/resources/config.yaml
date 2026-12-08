@@ -56,18 +56,16 @@ web:
   search_backend: searxng
   extract_backend: firecrawl
   keyless_fallback: false
-browser:
-  cdp_url: ws://browserless.ai.svc.cluster.local:3000
 tools:
   # Defer heavy, specialized tools behind tool_search to cut cold-start prefill on the Sparks
   # (~8.5k fewer Inkling tokens for built-ins alone) while keeping daily tools eager.
   tool_search:
     enabled: "on"
     defer:
-      - browser_cdp
-      - browser_dialog
-      - browser_exec
-      - browser_vault
+      - browser_console
+      - browser_get_images
+      - browser_import_cookies
+      - browser_vision
       - custodian_cron_health
       - custodian_issues
       - custodian_scan
@@ -194,7 +192,7 @@ privacy:
   redact_pii: true
 platform_toolsets:
   cli: &toolsets
-    - browser
+    - camofox
     - clarify
     - delegation
     - file
@@ -213,4 +211,5 @@ plugins:
   # Run third-party Python plugins in a separate supervised process so a crash cannot take down the gateway.
   isolation: host
   enabled:
+    - camofox
     - custodian

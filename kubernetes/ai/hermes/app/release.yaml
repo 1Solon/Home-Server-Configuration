@@ -78,7 +78,6 @@ spec:
               UV_LINK_MODE: copy
               MISE_CACHE_DIR: /opt/cache/mise
               MEMINI_BASE_URL: http://memini.ai.svc.cluster.local:8080
-              MEMINI_NAMESPACE: hermes
               API_SERVER_ENABLED: "true"
               API_SERVER_HOST: "0.0.0.0"
               API_SERVER_CORS_ORIGINS: "https://hermes.${LOCAL_DOMAIN}"
@@ -313,6 +312,9 @@ spec:
               - path:
                   type: PathPrefix
                   value: /webhooks/
+              - path:
+                  type: PathPrefix
+                  value: /p/melville/webhooks/
             backendRefs:
               - identifier: app
                 port: webhook
@@ -325,8 +327,7 @@ spec:
             app:
               - path: /opt/data
             cron-metrics:
-              - path: /opt/data/cron
-                subPath: cron
+              - path: /opt/data
                 readOnly: true
             obsidian-bridge:
               - path: /vault

@@ -1,6 +1,7 @@
 ---
-# Mounted read-only at /etc/hermes/config.yaml so these settings stay pinned
-# over /opt/data/config.yaml while runtime preferences remain on the volume.
+# Mounted read-only at /etc/hermes/config.yaml so shared cluster settings stay pinned
+# across all profiles while per-bot settings (MCPs, reasoning effort, toolsets, plugins)
+# live in each profile's own config.yaml on the data volume.
 timezone: "${TZ}"
 unauthorized_dm_behavior: ignore
 group_sessions_per_user: true
@@ -94,17 +95,6 @@ platforms:
     enabled: true
     extra:
       port: 8644
-mcp_servers:
-  toolhive:
-    url: http://vmcp-mcp-gateway-internal.ai.svc.cluster.local:4483/mcp
-    timeout: 180
-    connect_timeout: 30
-    # Drop unused resource/prompt schemas (~350 tokens per turn on the Sparks).
-    tools:
-      resources: false
-      prompts: false
-    sampling:
-      enabled: false
 terminal:
   cwd: /opt/data/workspace
   env_passthrough:
@@ -165,19 +155,11 @@ display:
   # Inject follow-up messages mid-turn instead of cancelling an in-progress run.
   busy_input_mode: steer
 agent:
-  # Inkling supports minimal through max; high gives deeper reasoning without stalling on max.
-  reasoning_effort: high
   # Give active turns time to finish during rolling restarts.
   restart_drain_timeout: 60
   # auto turns images into text descriptions whenever auxiliary.vision is set, so the main model never sees them.
   # native hands them to the model directly; set it back to auto before /model to a text-only model.
   image_input_mode: native
-  # Unlike SOUL.md, this note is also passed to delegate_task subagents.
-  environment_hint: >-
-    Use the ToolHive MCP tools (kubectl, flux, talos, github, grafana, unifi) for cluster and
-    GitHub inspection; this pod has no Kubernetes service account token mounted. Always verify
-    live cluster or GitHub state instead of relying on cached files or old clones. Keep temporary
-    scratch work inside /opt/data.
 vision:
   # Inkling caps requests at 4 images (--vision-max-images); Hermes replays up to
   # 2*keep - 1 images before dropping a batch, so keep=2 caps replayed images at 3.
@@ -190,26 +172,6 @@ command_allowlist:
   - script execution via -e/-c flag
 privacy:
   redact_pii: true
-platform_toolsets:
-  cli: &toolsets
-    - camofox
-    - clarify
-    - delegation
-    - file
-    - image_gen
-    - memory
-    - session_search
-    - skills
-    - terminal
-    - todo
-    - video
-    - web
-    - custodian
-  api_server: *toolsets
-  discord: *toolsets
 plugins:
   # Run third-party Python plugins in a separate supervised process so a crash cannot take down the gateway.
   isolation: host
-  enabled:
-    - camofox
-    - custodian

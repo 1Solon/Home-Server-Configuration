@@ -13,13 +13,13 @@ spec:
         - alert: HermesCronJobFailed
           expr: |-
             hermes_cron_last_status_ok == 0
-              and on (id, name) (hermes_cron_enabled == 1 or hermes_cron_completed == 1)
-              unless on (id, name) hermes_cron_paused == 1
-              and on (id, name) (time() - hermes_cron_last_run_timestamp_seconds) < 3600
+              and on (profile, id, name) (hermes_cron_enabled == 1 or hermes_cron_completed == 1)
+              unless on (profile, id, name) hermes_cron_paused == 1
+              and on (profile, id, name) (time() - hermes_cron_last_run_timestamp_seconds) < 3600
           for: 15m
           annotations:
             summary: >-
-              Hermes scheduled job {{ $labels.name }} ({{ $labels.id }}) failed in the last hour
+              Hermes scheduled job {{ $labels.profile }}/{{ $labels.name }} ({{ $labels.id }}) failed in the last hour
           labels:
             severity: warning
 
@@ -27,13 +27,13 @@ spec:
         - alert: HermesCronDeliveryFailed
           expr: |-
             hermes_cron_delivery_failed == 1
-              and on (id, name) (hermes_cron_enabled == 1 or hermes_cron_completed == 1)
-              unless on (id, name) hermes_cron_paused == 1
-              and on (id, name) (time() - hermes_cron_last_run_timestamp_seconds) < 21600
+              and on (profile, id, name) (hermes_cron_enabled == 1 or hermes_cron_completed == 1)
+              unless on (profile, id, name) hermes_cron_paused == 1
+              and on (profile, id, name) (time() - hermes_cron_last_run_timestamp_seconds) < 21600
           for: 15m
           annotations:
             summary: >-
-              Hermes scheduled job {{ $labels.name }} ({{ $labels.id }}) could not deliver its output in the last 6 hours
+              Hermes scheduled job {{ $labels.profile }}/{{ $labels.name }} ({{ $labels.id }}) could not deliver its output in the last 6 hours
           labels:
             severity: warning
 
@@ -44,7 +44,7 @@ spec:
           for: 15m
           annotations:
             summary: >-
-              Hermes scheduled job {{ $labels.name }} is more than an hour past its next scheduled run
+              Hermes scheduled job {{ $labels.profile }}/{{ $labels.name }} is more than an hour past its next scheduled run
           labels:
             severity: warning
 

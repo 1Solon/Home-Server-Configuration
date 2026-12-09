@@ -9,7 +9,8 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-CRON_DIR = Path(os.environ.get("HERMES_CRON_DIR", "/opt/data/cron"))
+DATA_DIR = Path(os.environ.get("HERMES_DATA_DIR", "/opt/data"))
+CRON_DIR = Path(os.environ.get("HERMES_CRON_DIR", str(DATA_DIR / "cron")))
 PORT = int(os.environ.get("METRICS_PORT", "9121"))
 
 
@@ -29,6 +30,17 @@ def parse_iso_timestamp(value: str | None) -> float | None:
         return None
 
 
+def iter_cron_stores() -> list[tuple[str, Path]]:
+    stores: list[tuple[str, Path]] = [("default", CRON_DIR / "jobs.json")]
+    profiles_dir = DATA_DIR / "profiles"
+    if profiles_dir.is_dir():
+        for entry in sorted(profiles_dir.iterdir()):
+            jobs_path = entry / "cron" / "jobs.json"
+            if entry.is_dir() and jobs_path.is_file():
+                stores.append((entry.name, jobs_path))
+    return stores
+
+
 def render_metrics() -> str:
     now = time.time()
     lines = [
@@ -36,20 +48,23 @@ def render_metrics() -> str:
         "# TYPE hermes_cron_jobs_loaded gauge",
     ]
 
-    jobs_file = CRON_DIR / "jobs.json"
-    jobs: list[dict] = []
-    loaded = 0
-    try:
-        raw = json.loads(jobs_file.read_text(encoding="utf-8"))
-        jobs = raw.get("jobs", raw) if isinstance(raw, dict) else raw
-        if isinstance(jobs, list):
-            loaded = 1
-        else:
-            jobs = []
-    except OSError:
-        loaded = 0
-    except ValueError:
-        loaded = 0
+    profile_jobs: list[tuple[str, dict]] = []
+    loaded = 1
+    for profile, jobs_file in iter_cron_stores():
+        try:
+            raw = json.loads(jobs_file.read_text(encoding="utf-8"))
+            jobs = raw.get("jobs", raw) if isinstance(raw, dict) else raw
+            if isinstance(jobs, list):
+                for job in jobs:
+                    if isinstance(job, dict):
+                        profile_jobs.append((profile, job))
+            else:
+                loaded = 0
+        except OSError:
+            if profile == "default":
+                loaded = 0
+        except ValueError:
+            loaded = 0
 
     lines.append(f"hermes_cron_jobs_loaded {loaded}")
 
@@ -77,12 +92,11 @@ def render_metrics() -> str:
     ]
     buckets: dict[str, list[str]] = {name: [] for name, _ in metric_specs}
 
-    for job in jobs:
-        if not isinstance(job, dict):
-            continue
+    for profile, job in profile_jobs:
+        prof = escape_label(profile)
         job_id = escape_label(str(job.get("id") or "unknown"))
         job_name = escape_label(str(job.get("name") or job_id))
-        labels = f'id="{job_id}",name="{job_name}"'
+        labels = f'profile="{prof}",id="{job_id}",name="{job_name}"'
 
         enabled = bool(job.get("enabled", False))
         paused = bool(job.get("paused_at")) or job.get("state") == "paused"

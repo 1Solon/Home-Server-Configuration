@@ -145,6 +145,9 @@ spec:
   timeout:
     http:
       requestReceivedTimeout: 0s
+      # Matches LiteLLM's 900 s request_timeout so slow non-streaming calls
+      # aren't cut at Envoy's 5-minute default.
+      streamIdleTimeout: 15m
   tls:
     minVersion: "1.2"
     alpnProtocols:

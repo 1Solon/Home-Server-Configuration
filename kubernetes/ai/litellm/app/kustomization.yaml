@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
   - ./externalsecret.yaml
   - ./litellmproxy.yaml
+  - ./poddisruptionbudget.yaml
   - ./tailscale-service.yaml
   - ./servicemonitor.yaml
   - ./grafanadashboard.yaml

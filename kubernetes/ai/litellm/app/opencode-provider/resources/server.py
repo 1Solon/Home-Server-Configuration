@@ -657,6 +657,12 @@ class Handler(BaseHTTPRequestHandler):
                         "options": {
                             "baseURL": LITELLM_PUBLIC_BASE_URL,
                             "apiKey": token,
+                            # Let long cold prefills and reasoning decodes finish without
+                            # hitting OpenCode's 5-minute defaults, while matching LiteLLM's
+                            # 900 s idle timeout.
+                            "timeout": False,
+                            "headerTimeout": 900000,
+                            "chunkTimeout": 900000,
                         },
                         "models": models,
                     }

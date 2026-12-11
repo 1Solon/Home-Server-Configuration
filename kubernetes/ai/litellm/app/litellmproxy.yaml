@@ -78,6 +78,9 @@ spec:
     drop_params: true
     # GLM on the Sparks can think for several minutes on hard prompts.
     request_timeout: 900
+    # Send SSE comments while waiting for long cold prefills so Cloudflare's
+    # 100 s read timeout doesn't drop slow streams with HTTP 524.
+    sse_keepalive_ping_interval_seconds: 15
     # Scraped in-cluster by the ServiceMonitor.
     require_auth_for_metrics_endpoint: false
     # Anyone SSO creates gets read-only access, not key creation.

@@ -16,6 +16,4 @@ resources:
   - ./virtualkeys/open-webui-key.yaml
   - ./virtualkeys/tandoor-key.yaml
   - ./models/glm-5.3-flash.yaml
-  - ./models/inkling-2-small.yaml
-  - ./models/claude.yaml
   - ./opencode-provider

@@ -9,9 +9,5 @@ spec:
   keyAlias: avrils-key
   # Created once with /user/new (alias Avril); the operator has no user resource.
   userID: avril
-  # No Opus: it costs twice Sonnet against the Claude API credit.
   models:
     - glm-5.3-flash
-    - inkling-2-small
-    - claude-sonnet-5-5
-    - claude-haiku-5-5

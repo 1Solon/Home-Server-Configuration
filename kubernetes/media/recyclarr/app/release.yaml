@@ -62,6 +62,13 @@ spec:
         existingClaim: recyclarr-miroir
     httpRoute:
       enabled: true
+      annotations:
+        gethomepage.dev/enabled: "true"
+        gethomepage.dev/name: Recyclarr
+        gethomepage.dev/description: TRaSH Guides sync for Sonarr and Radarr
+        gethomepage.dev/group: Applications
+        gethomepage.dev/icon: recyclarr.png
+        gethomepage.dev/pod-selector: app.kubernetes.io/name=recyclarr
       parentRefs:
         - name: envoy-internal
           namespace: networking

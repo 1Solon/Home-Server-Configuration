@@ -63,9 +63,10 @@ spec:
             resources:
               requests:
                 cpu: 5m
-                memory: 32Mi
+                memory: 64Mi
               limits:
-                memory: 128Mi
+                # Vector uses ~80-100 MiB at idle and OOMs at 128 MiB while draining its disk buffer after an outage.
+                memory: 256Mi
     service:
       app:
         enabled: false

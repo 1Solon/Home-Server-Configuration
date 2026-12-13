@@ -10,7 +10,7 @@ spec:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy
   ref:
-    tag: 9.0.0
+    tag: 9.1.0
   url: oci://ghcr.io/recyclarr/charts/recyclarr
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/helm.toolkit.fluxcd.io/helmrelease_v2.json
@@ -34,6 +34,15 @@ spec:
   values:
     apiKey:
       existingSecret: recyclarr-api-key
+    auth:
+      oidc:
+        issuer: https://sso.${REMOTE_DOMAIN}/application/o/recyclarr/
+        clientId:
+          existingSecret: recyclarr-oidc
+        clientSecret:
+          existingSecret: recyclarr-oidc
+        redirectUrl: https://recyclarr.${LOCAL_DOMAIN}/api/v1/auth/oidc/callback
+        autoRedirect: true
     configs:
       existingConfigMap: recyclarr-configmap
     settings:
@@ -51,8 +60,24 @@ spec:
     persistence:
       state:
         existingClaim: recyclarr-miroir
+    httpRoute:
+      enabled: true
+      parentRefs:
+        - name: envoy-internal
+          namespace: networking
+          sectionName: https
+      hostnames:
+        - recyclarr.${LOCAL_DOMAIN}
     serviceMonitor:
       enabled: true
+    prometheusRule:
+      enabled: true
+    grafanaDashboard:
+      enabled: true
+      grafanaOperator:
+        enabled: true
+        matchLabels:
+          dashboards: grafana
     deploymentAnnotations:
       reloader.stakater.com/auto: "true"
     resources:

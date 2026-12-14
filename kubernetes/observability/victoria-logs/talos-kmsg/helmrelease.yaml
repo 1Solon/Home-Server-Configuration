@@ -42,7 +42,7 @@ spec:
           app:
             image:
               repository: docker.io/timberio/vector
-              tag: 0.63.0-distroless-libc@sha256:5f46b23416108245581f8b87550ca1c1b23be78fb7dac9c4f51207ad03afc904
+              tag: 0.64.0-distroless-libc@sha256:f75f686abdee401e65ea3c09f8d7cb404ee26b06716ff205b83c2835ceba1ad3
             args: ["--config", "/etc/vector/vector.yaml"]
             env:
               NODE_NAME:

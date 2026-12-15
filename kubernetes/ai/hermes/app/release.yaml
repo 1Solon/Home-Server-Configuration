@@ -359,7 +359,7 @@ spec:
       # Read-only mise binary from its OCI image so the agent can install CLI tools persistently into /opt/data.
       mise:
         type: image
-        image: ghcr.io/jdx/mise:2026.12.7@sha256:c3f74f2603aebb39f07537398680b099767730ee9cac702948c47a11aeaeeaa0
+        image: ghcr.io/jdx/mise:2026.12.9@sha256:043011abd1cfdbcab5e657f625b3ec3867b694a0ebe15da9a140e80ab84b0f9c
         advancedMounts:
           hermes:
             app:

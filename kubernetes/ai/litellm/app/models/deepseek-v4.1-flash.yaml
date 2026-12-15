@@ -2,11 +2,11 @@
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
-  name: glm-5.3-flash
+  name: deepseek-v4.1-flash
 spec:
-  modelName: glm-5.3-flash
+  modelName: deepseek-v4.1-flash
   params:
-    model: openai/GLM-5.3-Flash-EXL3
+    model: openai/DeepSeek-V4.1-Flash-1214
     # kubernetes/ai/dgx-spark: a selectorless Service pointing at the Spark head.
     apiBase: http://dgx-spark.ai.svc.cluster.local:8888/v1
     # The engine has no auth and ignores this; the OpenAI client needs a value.

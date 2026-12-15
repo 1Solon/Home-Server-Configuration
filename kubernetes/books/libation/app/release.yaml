@@ -39,7 +39,7 @@ spec:
           app:
             image:
               repository: rmcrackan/libation
-              tag: 14.3.0@sha256:6511a8d6c6ed38001439ab01df4a736b76be65ef5cf95ff9981541e794411724
+              tag: 14.3.1@sha256:0a210cdc74114389616c10309b5aa88a3dad7ec1a638c29a92cfa5a346970bd9
             env:
               SLEEP_TIME: "30m"  # Scan every 30 minutes
               LIBATION_BOOKS_DIR: "/audiobooks"

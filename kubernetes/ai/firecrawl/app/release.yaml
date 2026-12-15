@@ -195,7 +195,7 @@ spec:
           app:
             image:
               repository: ghcr.io/firecrawl/playwright-service
-              tag: latest@sha256:227ce3d8059173925a5a0697c63a1e947662cca934a609151651f578774edd5d
+              tag: latest@sha256:c9c1c9c48aa99b35a9714017b1d99e98fc4475ad5639a19a49667785b3406800
             env:
               PORT: &playwrightPort 3000
               BLOCK_MEDIA: "true"

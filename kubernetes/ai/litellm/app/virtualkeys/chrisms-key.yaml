@@ -10,4 +10,4 @@ spec:
   # Created once with /user/new; the operator has no user resource.
   userID: chrisms
   models:
-    - glm-5.3-flash
+    - ${SPARK_MODEL}

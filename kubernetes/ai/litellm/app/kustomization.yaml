@@ -15,5 +15,5 @@ resources:
   - ./virtualkeys/memini-key.yaml
   - ./virtualkeys/open-webui-key.yaml
   - ./virtualkeys/tandoor-key.yaml
-  - ./models/glm-5.3-flash.yaml
+  - ./models/deepseek-v4.1-flash.yaml
   - ./opencode-provider

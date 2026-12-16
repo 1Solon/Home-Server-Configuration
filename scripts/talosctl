@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Keep this version aligned with talos/topf.yaml and update all checksums together.
-version=v1.14.0
+version=v1.14.8
 
 case "$(uname -s)" in
   Darwin) os="darwin" ;;
@@ -17,10 +17,10 @@ case "$(uname -m)" in
 esac
 
 case "${os}_${arch}" in
-  darwin_amd64) checksum="6563baa43774ef5c351e0d9f2fd720941c482da01fe3aed53ee9644b552453c5" ;;
-  darwin_arm64) checksum="f0c65a0e970b6f23cf0160e432e7496ba93957a49f369780d4e53888ed66ef46" ;;
-  linux_amd64) checksum="2c147c4a99d124c95bd5c190fe054e0b3c93495f2243fd652ebd423adb8377c7" ;;
-  linux_arm64) checksum="19615e1d0eb222de86ec2f1487e7d6e74f5171a9038e73aeacde8cc647e3d9e0" ;;
+  darwin_amd64) checksum="45f25aa82328709acdc8e7533bce798a978dc3bcc04776a42f1662fedb33f983" ;;
+  darwin_arm64) checksum="36d7d40bed75ce03e9a8e78b782b7d56b75d819fe2fe27447388149e4ab83c84" ;;
+  linux_amd64) checksum="cb13f4841d9c41763bf5e95a8a069bfac5d5e914bb99d4d0f3d53ce3b63a7ece" ;;
+  linux_arm64) checksum="8ccbb38dce92262f72f1f520b19c64c1f74cae9f21e3419f86aaf170cb0083b0" ;;
 esac
 
 cache_root="${XDG_CACHE_HOME:-${HOME}/.cache}/home-server-configuration/talosctl/${version}"

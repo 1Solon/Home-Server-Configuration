@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Render and validate Talos machine and client configurations from talos/topf.yaml.
+set -euo pipefail
+
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo_root="$(cd "${script_dir}/.." && pwd)"
+
+cd "${repo_root}/talos"
+
+if [[ ! -f talsecret.sops.yaml ]]; then
+  echo "The existing Talos secrets bundle is required" >&2
+  exit 1
+fi
+
+if ! grep -q '^sops:' talsecret.sops.yaml; then
+  echo "Refusing to render without a SOPS-encrypted Talos secrets bundle" >&2
+  exit 1
+fi
+
+output_dir="$(mktemp -d)"
+secrets_backup="$(mktemp)"
+cp talsecret.sops.yaml "${secrets_backup}"
+
+finish() {
+  status=$?
+  trap - EXIT
+  rm -rf "${output_dir}"
+  rm -f ./clusterconfig/*.tmp
+  if ! cmp -s "${secrets_backup}" talsecret.sops.yaml; then
+    cp "${secrets_backup}" talsecret.sops.yaml
+    echo "TOPF changed the Talos secrets bundle; the encrypted original was restored" >&2
+    status=1
+  fi
+  rm -f "${secrets_backup}"
+  exit "${status}"
+}
+trap finish EXIT
+
+talos_version="$(awk '/^talosVersion:/ { print $2 }' topf.yaml)"
+talosctl_version="$("${script_dir}/talosctl" version --client --short)"
+if ! grep -q "Talos ${talos_version}$" <<<"${talosctl_version}"; then
+  echo "scripts/talosctl version does not match talos/topf.yaml (${talos_version})" >&2
+  exit 1
+fi
+
+"${script_dir}/topf" render --output "${output_dir}"
+"${script_dir}/topf" talosconfig > "${output_dir}/talosconfig"
+chmod 0600 "${output_dir}/talosconfig"
+
+if ! cmp -s "${secrets_backup}" talsecret.sops.yaml; then
+  cp "${secrets_backup}" talsecret.sops.yaml
+  echo "TOPF changed the Talos secrets bundle; refusing generated output" >&2
+  exit 1
+fi
+
+for config in "${output_dir}"/*.yaml; do
+  "${script_dir}/talosctl" validate --strict --mode metal --config "${config}"
+done
+
+mkdir -p ./clusterconfig
+for config in "${output_dir}"/*; do
+  destination="./clusterconfig/$(basename "${config}")"
+  install -m 0600 "${config}" "${destination}.tmp"
+  mv "${destination}.tmp" "${destination}"
+done

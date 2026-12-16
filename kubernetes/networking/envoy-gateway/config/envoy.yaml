@@ -13,6 +13,17 @@ spec:
     kubernetes:
       envoyDeployment:
         replicas: 2
+        pod:
+          affinity:
+            podAntiAffinity:
+              preferredDuringSchedulingIgnoredDuringExecution:
+                - weight: 100
+                  podAffinityTerm:
+                    topologyKey: kubernetes.io/hostname
+                    labelSelector:
+                      matchLabels:
+                        app.kubernetes.io/component: proxy
+                        app.kubernetes.io/name: envoy
         container:
           imageRepository: mirror.gcr.io/envoyproxy/envoy
           resources:
@@ -21,6 +32,8 @@ spec:
               memory: 256Mi
             limits:
               memory: 1Gi
+      envoyPDB:
+        minAvailable: 1
   shutdown:
     drainTimeout: 180s
   telemetry:
@@ -116,7 +129,11 @@ spec:
     - type: Zstd
   connection:
     bufferLimit: 64Mi
-  tcpKeepalive: {}
+  # Detect dead upstream sockets in ~2 minutes instead of Linux's 2-hour default.
+  tcpKeepalive:
+    idleTime: 60s
+    interval: 15s
+    probes: 4
   timeout:
     http:
       requestTimeout: 0s
@@ -127,9 +144,6 @@ kind: ClientTrafficPolicy
 metadata:
   name: envoy
 spec:
-  clientIPDetection:
-    xForwardedFor:
-      numTrustedHops: 1
   connection:
     bufferLimit: 8Mi
     maxAcceptPerSocketEvent: 0
@@ -141,7 +155,11 @@ spec:
   targetSelectors:
     - group: gateway.networking.k8s.io
       kind: Gateway
-  tcpKeepalive: {}
+  # Keep NAT entries alive and clear half-open sockets in ~2 minutes instead of Linux's 2-hour default.
+  tcpKeepalive:
+    idleTime: 60s
+    interval: 15s
+    probes: 4
   timeout:
     http:
       requestReceivedTimeout: 0s

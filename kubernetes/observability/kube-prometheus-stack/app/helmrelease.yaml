@@ -50,6 +50,29 @@ spec:
               100
             labels:
               severity: critical
+      etcd-rules:
+        groups:
+        - name: etcd
+          rules:
+          # Replaces the stock rule (disabled in defaultRules below), whose 100 MiB
+          # in-use floor sits right on top of our normal database size and makes the
+          # alert flap. Gating on 512 MiB allocated (25% of the 2 GiB quota) only
+          # alerts if the database file actually grows large and stays fragmented.
+          - alert: etcdDatabaseHighFragmentationRatio
+            annotations:
+              description: 'etcd cluster "{{ $labels.job }}": database size in use on instance
+                {{ $labels.instance }} is {{ $value | humanizePercentage }} of the actual
+                allocated disk space, please run defragmentation (e.g. etcdctl defrag) to
+                retrieve the unused fragmented disk space.'
+              runbook_url: https://runbooks.prometheus-operator.dev/runbooks/etcd/etcddatabasehighfragmentationratio
+              summary: etcd database size in use is less than 50% of the actual allocated
+                storage.
+            expr: (last_over_time(etcd_mvcc_db_total_size_in_use_in_bytes{job=~".*etcd.*"}[5m])
+              / last_over_time(etcd_mvcc_db_total_size_in_bytes{job=~".*etcd.*"}[5m])) < 0.5
+              and last_over_time(etcd_mvcc_db_total_size_in_bytes{job=~".*etcd.*"}[5m]) > 536870912
+            for: 10m
+            labels:
+              severity: warning
       oom-rules:
         groups:
         - name: oom
@@ -103,6 +126,10 @@ spec:
                 requests:
                   storage: 1Gi
     cleanPrometheusOperatorObjectNames: true
+    defaultRules:
+      disabled:
+        # Replaced in additionalPrometheusRulesMap above with a 512 MiB allocated-size floor.
+        etcdDatabaseHighFragmentationRatio: true
     grafana:
       enabled: false
       forceDeployDashboards: true

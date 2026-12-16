@@ -41,7 +41,7 @@ spec:
           app:
             image: &firecrawlImage
               repository: ghcr.io/firecrawl/firecrawl
-              tag: 2.11.957@sha256:11229118d98cd08ee3636654fdfabb1ff1b95288e84d4e1e1fb875b9de636409
+              tag: 2.11.965@sha256:00b59f088b0af7c15ec7ab47b7fbf753acadc438e586bf1c1df11d380548cee2
             command:
               - node
               - --require

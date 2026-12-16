@@ -28,6 +28,38 @@ env:
   KUBECONFORM_VERSION: v0.8.0
 
 jobs:
+  scripts:
+    name: Scripts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: ShellCheck
+        run: |
+          mapfile -t scripts < <(
+            find scripts .github/scripts kubernetes -type f \( -name '*.sh' -o -path 'scripts/*' \) -print0 \
+              | while IFS= read -r -d '' f; do
+                  if [[ "${f}" == *.sh ]] || head -n1 "${f}" | grep -Eq '^#!.*(/| )(ba|da|k|z)?sh([[:space:]]|$)'; then
+                    printf '%s\n' "${f}"
+                  fi
+                done | sort
+          )
+          printf 'Checking %s\n' "${scripts[@]}"
+          shellcheck --severity=warning "${scripts[@]}"
+
+      - name: Check talosctl version alignment
+        run: |
+          topf_version="$(awk '/^talosVersion:/ { print $2 }' talos/topf.yaml)"
+          script_version="$(awk -F= '/^version=/ { print $2 }' scripts/talosctl)"
+          if [[ "${script_version}" != "${topf_version}" ]]; then
+            echo "::error file=scripts/talosctl::scripts/talosctl (${script_version}) does not match talos/topf.yaml (${topf_version})"
+            exit 1
+          fi
+          echo "scripts/talosctl matches talos/topf.yaml (${topf_version})."
+
   flate:
     name: Flate
     runs-on: ubuntu-latest

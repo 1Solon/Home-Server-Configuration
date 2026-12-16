@@ -29,8 +29,9 @@ spec:
       value: "3000"
     - name: UNIFI_MCP_ENABLE_DNS_REBINDING_PROTECTION
       value: "false"
+    # Keeps the tool list small while letting unifi_tool_index list domain tools.
     - name: UNIFI_TOOL_REGISTRATION_MODE
-      value: meta_only
+      value: lazy
     - name: UNIFI_POLICY_CREATE
       value: "false"
     - name: UNIFI_POLICY_UPDATE

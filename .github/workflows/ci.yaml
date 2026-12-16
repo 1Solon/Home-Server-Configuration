@@ -123,6 +123,10 @@ jobs:
         run: |
           "${RUNNER_TEMP}/venv/bin/python" .github/scripts/check-helm-timeouts.py
 
+      - name: Check external networking consistency
+        run: |
+          "${RUNNER_TEMP}/venv/bin/python" .github/scripts/check-external-proxy-consistency.py
+
   image-platforms:
     name: Image platforms
     if: ${{ github.event_name == 'pull_request' }}

@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
-# Usage: check-image-platforms.sh <images.json> <report.md>
-# Warns about images whose index is empty or has no linux/arm64 build. Never fails.
+# Usage: check-image-platforms.sh <images.json> <rendered.yaml> <report.md>
+# Reports images whose index is empty, unreadable, or lacks linux/arm64 on workloads
+# not hard-pinned to kube5 (amd64). Exits 0 so the workflow can post the sticky comment
+# before failing on a non-empty <report.md>.
 set -uo pipefail
 
 images_file=$1
-report=$2
+rendered_file=$2
+report=$3
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+python_bin=${PYTHON_BIN:-python3}
 problems=()
 
 while IFS= read -r image; do
@@ -28,19 +33,24 @@ while IFS= read -r image; do
   if [[ -z $platforms ]]; then
     problems+=("| \`$image\` | index lists no platforms (${media_type:-unknown media type}) |")
   elif [[ ",${platforms// /}," != *",linux/arm64,"* ]]; then
-    problems+=("| \`$image\` | no linux/arm64 build (has: $platforms) |")
+    if [[ ",${platforms// /}," == *",linux/amd64,"* ]] \
+      && "$python_bin" "${script_dir}/image-amd64-only.py" "$rendered_file" "$image"; then
+      echo "Allowing amd64-only image pinned to kube5: $image"
+    else
+      problems+=("| \`$image\` | no linux/arm64 build (has: $platforms) |")
+    fi
   fi
 done < <(jq -r '.[]' "$images_file")
 
 if ((${#problems[@]} == 0)); then
-  echo "All changed images have a linux/arm64 build."
+  echo "All changed images match their target node platforms."
   exit 0
 fi
 
 {
   echo "### Image platform check"
   echo
-  echo "kube1-4 are arm64. Ignore these if the workload only runs on kube5 (amd64)."
+  echo "kube1-4 are arm64 and kube5 is amd64. These images are missing a compatible build for their target nodes:"
   echo
   echo "| Image | Problem |"
   echo "| --- | --- |"
@@ -49,6 +59,6 @@ fi
 
 cat "$report"
 for line in "${problems[@]}"; do
-  echo "::warning title=Image platform check::$(sed -E 's/^\| `([^`]+)` \| (.*) \|$/\1: \2/' <<<"$line")"
+  echo "::error title=Image platform check::$(sed -E 's/^\| `([^`]+)` \| (.*) \|$/\1: \2/' <<<"$line")"
 done
 exit 0

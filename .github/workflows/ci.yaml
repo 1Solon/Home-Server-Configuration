@@ -87,6 +87,10 @@ jobs:
             -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
             "${RUNNER_TEMP}/rendered.yaml"
 
+      - name: Check HelmRelease timeouts
+        run: |
+          "${RUNNER_TEMP}/venv/bin/python" .github/scripts/check-helm-timeouts.py
+
   image-platforms:
     name: Image platforms
     if: ${{ github.event_name == 'pull_request' }}
@@ -107,8 +111,12 @@ jobs:
 
       - name: Check image platforms
         run: |
+          python3 -m venv "${RUNNER_TEMP}/venv"
+          "${RUNNER_TEMP}/venv/bin/pip" install --quiet pyyaml
+          flate build --base= > "${RUNNER_TEMP}/rendered.yaml"
           flate diff images --base HEAD^1 -o json > "${RUNNER_TEMP}/images.json"
-          .github/scripts/check-image-platforms.sh "${RUNNER_TEMP}/images.json" "${RUNNER_TEMP}/platforms.md"
+          PYTHON_BIN="${RUNNER_TEMP}/venv/bin/python" \
+            .github/scripts/check-image-platforms.sh "${RUNNER_TEMP}/images.json" "${RUNNER_TEMP}/rendered.yaml" "${RUNNER_TEMP}/platforms.md"
           if [[ -s "${RUNNER_TEMP}/platforms.md" ]]; then
             cat "${RUNNER_TEMP}/platforms.md" >> "${GITHUB_STEP_SUMMARY}"
             echo "PLATFORM_PROBLEMS=true" >> "${GITHUB_ENV}"
@@ -127,3 +135,7 @@ jobs:
         with:
           header: image-platforms
           delete: true
+
+      - name: Fail on image platform problems
+        if: ${{ env.PLATFORM_PROBLEMS == 'true' }}
+        run: exit 1

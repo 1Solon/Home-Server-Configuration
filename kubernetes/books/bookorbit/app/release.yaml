@@ -56,7 +56,7 @@ spec:
           init-extensions:
             image:
               repository: docker.io/library/postgres
-              tag: 19.0-alpine@sha256:5ff02674c0b20dbb699e58729e56619dec69c9f3f691f303b629c0326f552c89
+              tag: 19.0-alpine@sha256:2733e4d56b195916b8776e21c56d5505ad8a7c855cd8fba6ee0ec7a65a54e884
             command:
               - /bin/sh
               - -ec

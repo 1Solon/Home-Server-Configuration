@@ -10,8 +10,6 @@ resources:
 configMapGenerator:
   - name: hermes-config
     files:
-      - ./resources/config.yaml
-      - ./resources/SOUL.md
       - ./resources/profile.sh
       - ./resources/cron_metrics.py
 generatorOptions:

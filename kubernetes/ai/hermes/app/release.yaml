@@ -341,13 +341,6 @@ spec:
         advancedMounts:
           hermes:
             app:
-              # Managed scope overlay: deep-merged over /opt/data/config.yaml on load and stripped on save.
-              - path: /etc/hermes/config.yaml
-                subPath: config.yaml
-                readOnly: true
-              - path: /opt/data/SOUL.md
-                subPath: SOUL.md
-                readOnly: true
               - path: /opt/terminal/profile.sh
                 subPath: profile.sh
                 readOnly: true

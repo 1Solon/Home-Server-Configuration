@@ -1,6 +1,6 @@
 # Removing / Archiving Old Applications
 
-When asked to remove or archive an old application, move the application's manifests to `archive/` directory using `git mv`.
+When asked to remove or archive an old application, move the application's manifests to `archive/` directory using `git mv`. If the app used Authentik (OIDC, proxy, or groups), also delete its Authentik application, provider, and app-only groups (see `scripts/authentik`).
 
 # Flux and State
 

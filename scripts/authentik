@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Call the Authentik API as akadmin using the bootstrap token from the cluster secret.
+# Usage: scripts/authentik [METHOD] /api-path [json-body]
+# Examples:
+#   scripts/authentik /core/applications/
+#   scripts/authentik DELETE /core/applications/example/
+#   scripts/authentik PATCH /stages/identification/<pk>/ '{"user_fields":["email","username"]}'
+#   scripts/authentik POST /stages/invitation/invitations/ < invite.json
+
+if [[ $# -eq 0 || "$1" == "-h" || "$1" == "--help" ]]; then
+  sed -n '4,10p' "$0" | sed 's/^# \{0,1\}//'
+  exit 0
+fi
+
+method="GET"
+case "$1" in
+  GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)
+    method="$1"
+    shift
+    ;;
+esac
+
+if [[ $# -lt 1 || $# -gt 2 ]]; then
+  echo "usage: $0 [METHOD] /api-path [json-body]" >&2
+  exit 2
+fi
+
+path="$1"
+path="/${path#/}"
+body="${2-}"
+
+token="$(
+  kubectl -n authentik get secret authentik-secret \
+    -o jsonpath='{.data.AUTHENTIK_BOOTSTRAP_TOKEN}' \
+    | base64 -d
+)"
+
+curl_args=(
+  -fsS
+  -X "${method}"
+  -H "Accept: application/json"
+)
+
+if [[ -n "${body}" ]]; then
+  curl_args+=(-H "Content-Type: application/json" --data-raw "${body}")
+elif [[ "${method}" == "POST" || "${method}" == "PUT" || "${method}" == "PATCH" ]] && [[ ! -t 0 ]]; then
+  curl_args+=(-H "Content-Type: application/json" --data-binary @-)
+fi
+
+curl "${curl_args[@]}" \
+  --config <(printf 'header = "Authorization: Bearer %s"\n' "${token}") \
+  "https://sso.solonsstuff.com/api/v3${path}"

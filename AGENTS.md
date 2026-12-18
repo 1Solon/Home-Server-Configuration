@@ -6,6 +6,10 @@ When asked to remove or archive an old application, move the application's manif
 
 This is a Flux backed repository, as such, pushing to the repository will trigger a Flux reconciliation, affecting the cluster. You should never do this without permission.
 
+# Layout and Verification
+
+Workloads live under `kubernetes/<domain>/<app>/` (no `apps/` prefix). Run `scripts/check` (or `scripts/check ks <name>` / `scripts/check --base HEAD`) before committing manifest or script changes to run ShellCheck and `flate test` matching `.github/workflows/ci.yaml`.
+
 # Comments in Manifests
 
 Comment only what a reader can't get from the YAML and its schema: why a

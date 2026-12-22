@@ -6,7 +6,7 @@ metadata:
   name: unifi-network-mcp
 spec:
   # renovate: depName=ghcr.io/sirkirby/unifi-network-mcp
-  image: ghcr.io/sirkirby/unifi-network-mcp:0.60.0@sha256:e8ecc9d87961b3a5d2a824c9242a36a0eb4ee60a6839d798e1badf11d4c0e974
+  image: ghcr.io/sirkirby/unifi-network-mcp:0.62.0@sha256:d781e354c6acfffcf095349b670efb36cd0b502f344a184174d11c1341921f12
   transport: streamable-http
   mcpPort: 3000
   groupRef:

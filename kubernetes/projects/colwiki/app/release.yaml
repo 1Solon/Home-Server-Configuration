@@ -35,7 +35,7 @@ spec:
           init-permissions:
             image:
               repository: redimp/otterwiki
-              tag: 2.28.1-slim@sha256:c86e0ca6fdccc456258248642eef08f95416f3501106921e4cb2d6ee020fd6a1
+              tag: 2.28.2-slim@sha256:054e264b3f25d5f3d57875a4b8ef27b957411655275d9b41d0fbebbcf0600ae4
             command:
               - sh
               - -c
@@ -50,7 +50,7 @@ spec:
           app:
             image:
               repository: redimp/otterwiki
-              tag: 2.28.1-slim@sha256:c86e0ca6fdccc456258248642eef08f95416f3501106921e4cb2d6ee020fd6a1
+              tag: 2.28.2-slim@sha256:054e264b3f25d5f3d57875a4b8ef27b957411655275d9b41d0fbebbcf0600ae4
             env:
               TZ: "${TZ}"
               PUID: 33

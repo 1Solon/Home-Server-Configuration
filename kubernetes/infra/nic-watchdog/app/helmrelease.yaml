@@ -40,8 +40,11 @@ spec:
         containers:
           app:
             image:
-              repository: docker.io/library/busybox
-              tag: 1.38.0-musl@sha256:d08c8fa1bd2ff48a2e28bab531d5076edf66eed42730a526557206210ebe529c
+              # Includes ethtool alongside ip and ping so the startup script can
+              # turn off Ethernet flow control (pause frames) without needing
+              # internet access at boot.
+              repository: docker.io/nicolaka/netshoot
+              tag: v0.17@sha256:7c6d613e96cbd29bc74f2d1d35035eeb2ec5e7b1cfbbc3277bd697bc3db7b40a
             command: ["/bin/sh", "/scripts/nic-watchdog.sh"]
             env:
               IFACE: end0
@@ -68,7 +71,7 @@ spec:
                 cpu: 5m
                 memory: 8Mi
               limits:
-                memory: 32Mi
+                memory: 64Mi
     service:
       app:
         enabled: false

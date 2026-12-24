@@ -1,7 +1,9 @@
 #!/bin/sh
-# Brings an RK1 node back when its network card gets stuck. When that happens
-# the node keeps running and the cable still looks connected, but nothing gets
-# in or out until someone power cycles it.
+# Keeps an RK1 node's network card healthy. At startup it turns off Ethernet
+# flow control (pause frames) and Energy-Efficient Ethernet so heavy storage
+# traffic on the Turing Pi 2 switch cannot pause transmit queues long enough
+# to trigger kernel adapter resets. Then it watches the link and brings the
+# node back if the card ever gets stuck.
 #
 # We only treat the node as cut off when we can't reach the router or any of
 # the other nodes. That way a router reboot, or one other node going down,
@@ -52,7 +54,21 @@ reboot_node() {
   act sh -c 'echo b > /proc/sysrq-trigger'
 }
 
+configure_nic() {
+  # Only change flow control when it is currently on, because turning it off
+  # briefly drops the link while the card re-negotiates.
+  if ethtool -a "$IFACE" 2>/dev/null | grep -Eq '^(Autonegotiate|RX|TX|RX negotiated|TX negotiated):[[:space:]]+on$'; then
+    log "disabling flow control (pause frames) on $IFACE"
+    act ethtool -A "$IFACE" autoneg off rx off tx off || log "warning: could not disable flow control on $IFACE"
+  fi
+  if ethtool --show-eee "$IFACE" 2>/dev/null | grep -Eq 'EEE status:[[:space:]]+enabled'; then
+    log "disabling Energy-Efficient Ethernet on $IFACE"
+    act ethtool --set-eee "$IFACE" eee off || log "warning: could not disable EEE on $IFACE"
+  fi
+}
+
 log "watching $IFACE on $HOST_IP (targets: $TARGETS, dry run: $DRY_RUN)"
+configure_nic
 failures=0
 while true; do
   if reachable; then
@@ -67,6 +83,8 @@ while true; do
       act ip link set "$IFACE" down
       sleep 3
       act ip link set "$IFACE" up
+      sleep 3
+      configure_nic
       sleep "$BOUNCE_WAIT"
       if reachable; then
         log "$IFACE recovered after link bounce"

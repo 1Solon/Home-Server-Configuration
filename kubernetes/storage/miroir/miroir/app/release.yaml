@@ -70,8 +70,8 @@ spec:
       portBase: 7200
       alExtents: 6007
       resync:
-        # Cap per-volume resync/verify bandwidth so concurrent sweeps don't saturate the 1GbE RK1 links.
-        maxRate: 40M
+        # Cap per-volume resync/verify bandwidth so 3-4 concurrent sweeps stay under 1GbE on the RK1 links.
+        maxRate: 20M
       verify:
         algorithm: crc32c
         schedule: "0 4 * * 0"

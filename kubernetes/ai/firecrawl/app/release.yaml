@@ -265,6 +265,9 @@ spec:
                   - ALL
                 add:
                   - CHOWN
+                  # After a node reboot, kubelet re-runs this init container against the
+                  # preserved emptyDir, where Postgres has locked the data dir to 0700 (uid 999).
+                  - DAC_READ_SEARCH
         containers:
           app:
             image: *nuqPostgresImage

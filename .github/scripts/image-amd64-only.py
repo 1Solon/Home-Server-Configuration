@@ -91,7 +91,7 @@ def main() -> int:
     matched = 0
 
     with open(rendered_path, encoding="utf-8") as fh:
-        for doc in yaml.safe_load_all(fh):
+        for doc in yaml.load_all(fh, Loader=yaml.BaseLoader):
             if not isinstance(doc, dict):
                 continue
             if not contains_scalar(doc, image):

@@ -47,7 +47,7 @@ spec:
           app:
             image:
               repository: nousresearch/hermes-agent
-              tag: &hermesTag v1.0.8@sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0
+              tag: &hermesTag v1.1.1@sha256:ddd4943cdf27b97202d3d045490bc4413cddfffd7d91ba7b04f06964b977ec6f
             # Run config migration and dependency refresh before s6 starts: stage2-hook.sh invokes
             # both through s6-setuidgid, which fails when running as a non-root user.
             command:

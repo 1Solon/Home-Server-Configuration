@@ -13,14 +13,6 @@ machine:
     - path: /etc/cri/conf.d/20-customization.part
       op: create
       content: |-
-{{- if eq .Node.Host "kube5" }}
-        [plugins."io.containerd.cri.v1.runtime"]
-          default_runtime_name = "nvidia"
-        [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.nvidia]
-          runtime_type = "io.containerd.runc.v2"
-          [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.nvidia.options]
-            BinaryName = "/usr/local/bin/nvidia-container-runtime"
-{{- end }}
         [plugins."io.containerd.cri.v1.images"]
           discard_unpacked_layers = false
     - op: overwrite

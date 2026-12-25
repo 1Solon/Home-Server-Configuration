@@ -5,7 +5,7 @@ resources:
 - reflector
 - reloader
 - node-feature-discovery
-- nvidia-device-plugin
+- gpu-operator
 - descheduler/install.yaml
 - tuppr/install.yaml
 - spegel/install.yaml

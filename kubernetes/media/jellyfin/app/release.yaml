@@ -23,9 +23,6 @@ spec:
       strategy: rollback
       retries: 3
   values:
-    defaultPodOptions:
-      runtimeClassName: nvidia
-
     controllers:
       jellyfin:
         annotations:

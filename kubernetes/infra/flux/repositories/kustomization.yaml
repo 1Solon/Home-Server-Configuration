@@ -8,8 +8,7 @@ resources:
 - stakater.yaml
 - external-dns.yaml
 - external-secrets-charts.yaml
-- nvidia.yaml
-- nvidia-dcgm.yaml
+- nvidia-ngc.yaml
 - cilium.yaml
 - node-feature-discovery.yaml
 - tailscale.yaml

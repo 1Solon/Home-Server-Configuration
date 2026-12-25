@@ -1,0 +1,75 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: gpu-operator
+spec:
+  interval: 30m
+  timeout: 15m
+  chart:
+    spec:
+      chart: gpu-operator
+      version: v26.7.3
+      sourceRef:
+        kind: HelmRepository
+        name: nvidia-ngc
+        namespace: flux-system
+  install:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    crds: CreateReplace
+    remediation:
+      strategy: rollback
+      retries: 3
+  values:
+    operator:
+      # Flux manages chart CRDs via install/upgrade.crds: CreateReplace.
+      upgradeCRD: false
+      cleanupCRD: false
+    nfd:
+      enabled: false
+    # Driver kernel modules and userspace libs come from Talos system extensions.
+    driver:
+      enabled: false
+    # Talos 1.15 dropped nvidia-container-runtime from the OS extension; install
+    # the toolkit under writable /var and wire it into containerd via NRI + CDI.
+    toolkit:
+      enabled: true
+      installDir: /var/lib/nvidia
+    cdi:
+      enabled: true
+      nriPluginEnabled: true
+    hostPaths:
+      driverInstallDir: /usr/local
+    migManager:
+      enabled: false
+    nodeStatusExporter:
+      enabled: false
+    sandboxWorkloads:
+      enabled: false
+    devicePlugin:
+      enabled: true
+      config:
+        create: true
+        name: time-slicing-config
+        default: any
+        data:
+          any: |-
+            version: v1
+            flags:
+              migStrategy: none
+            sharing:
+              timeSlicing:
+                resources:
+                  - name: nvidia.com/gpu
+                    replicas: 10
+    dcgmExporter:
+      enabled: true
+      serviceMonitor:
+        enabled: true
+        interval: 30s
+        scrapeTimeout: 25s

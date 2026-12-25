@@ -27,7 +27,6 @@ spec:
       retries: 3
   values:
     defaultPodOptions:
-      runtimeClassName: nvidia
       nodeSelector:
         kubernetes.io/hostname: kube5
       securityContext:

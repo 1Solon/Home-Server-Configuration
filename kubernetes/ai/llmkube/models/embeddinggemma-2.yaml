@@ -40,7 +40,6 @@ spec:
   # Bidirectional model: min(batchSize, uBatchSize) caps the tokens per input.
   batchSize: 8192
   uBatchSize: 8192
-  runtimeClassName: nvidia
   nodeSelector:
     kubernetes.io/hostname: kube5
   resources:

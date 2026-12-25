@@ -154,7 +154,8 @@ spec:
                 cpu: 250m
                 memory: 1Gi
               limits:
-                memory: 4Gi
+                # Dashboard WebSocket sessions spawn concurrent profile workers that peaked near 4Gi on v1.1.1.
+                memory: 6Gi
           # Serves Prometheus metrics for Hermes scheduled jobs and the cron ticker heartbeat.
           cron-metrics:
             image:

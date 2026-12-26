@@ -9,5 +9,5 @@ spec:
   instanceSelector:
     matchLabels:
       dashboards: grafana
-  # renovate: datasource=github-releases depName=vavallee/bindery
+  # Keep the tag in step with the Bindery image.
   url: https://raw.githubusercontent.com/vavallee/bindery/v1.58.0/charts/bindery/dashboards/bindery.json

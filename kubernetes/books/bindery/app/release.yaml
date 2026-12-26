@@ -63,16 +63,15 @@ spec:
               BINDERY_DOWNLOAD_DIR: /data/downloads/complete/books
               BINDERY_AUDIOBOOK_DOWNLOAD_DIR: /data/downloads/complete/audiobookshelf
               # qBittorrent mounts Media-Storage/downloads at /downloads, while
-              # Bindery mounts the whole Media-Storage share at /data so hardlinks
-              # stay on one filesystem.
+              # Bindery sees the same folder at /data/downloads.
               BINDERY_DOWNLOAD_PATH_REMAP: /downloads:/data/downloads
               BINDERY_LIBRARY_DIR: /data/books
               BINDERY_AUDIOBOOK_DIR: /data/downloads/shelfmark-ingest/audiobooks
               # Default 0750 blocks Audiobookshelf (running as user 2000) from
               # reading folders created by Bindery (running as user 1000).
               BINDERY_DIR_MODE: "0755"
-              # Trust forwarded headers from the Envoy gateway pods on the
-              # cluster pod network.
+              # Covers the whole cluster pod network so Envoy's forwarded headers
+              # are trusted; restrict pod access before ever enabling proxy auth.
               BINDERY_TRUSTED_PROXY: "10.244.0.0/16"
               # Renovate handles version updates, so skip the daily phone-home ping.
               BINDERY_TELEMETRY_DISABLED: "true"
@@ -85,10 +84,8 @@ spec:
                     port: *port
                   periodSeconds: 5
                   failureThreshold: 30
-              # Readiness checks the database connection (which has a 2-second
-              # internal limit, so timeoutSeconds must be higher); liveness stays
-              # on the lightweight health endpoint so a slow write never restarts
-              # the pod.
+              # Readiness checks the database (2s internal limit, so timeout > 2s);
+              # liveness uses the static endpoint so slow writes don't restart the pod.
               readiness:
                 enabled: true
                 custom: true

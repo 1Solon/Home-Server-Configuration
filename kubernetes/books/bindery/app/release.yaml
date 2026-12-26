@@ -1,0 +1,177 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app bindery
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: app-template
+      version: 5.4.0
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s-charts
+        namespace: flux-system
+  maxHistory: 2
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      strategy: rollback
+      retries: 3
+  uninstall:
+    keepHistory: false
+  values:
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+
+    controllers:
+      bindery:
+        # Bindery stores its state in a single SQLite file and runs scheduled
+        # jobs in-process, so only one instance can run at a time.
+        replicas: 1
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: ghcr.io/vavallee/bindery
+              tag: v1.58.0@sha256:9a8f4744afb360dc1702db8fba144fde5251b045eb216e4588cad94ed608f6ca
+            env:
+              TZ: "${TZ}"
+              BINDERY_PORT: &port 8787
+              BINDERY_DB_PATH: /config/bindery.db
+              BINDERY_DATA_DIR: /config
+              BINDERY_LOG_LEVEL: info
+              # Keep the cover cache well below the 5 GiB config volume so it
+              # never crowds out the database or pre-migration backups.
+              BINDERY_IMAGE_CACHE_MAX_MB: "1024"
+              BINDERY_DOWNLOAD_DIR: /data/downloads/complete/books
+              BINDERY_AUDIOBOOK_DOWNLOAD_DIR: /data/downloads/complete/audiobookshelf
+              # qBittorrent mounts Media-Storage/downloads at /downloads, while
+              # Bindery mounts the whole Media-Storage share at /data so hardlinks
+              # stay on one filesystem.
+              BINDERY_DOWNLOAD_PATH_REMAP: /downloads:/data/downloads
+              BINDERY_LIBRARY_DIR: /data/books
+              BINDERY_AUDIOBOOK_DIR: /data/downloads/shelfmark-ingest/audiobooks
+              # Default 0750 blocks Audiobookshelf (running as user 2000) from
+              # reading folders created by Bindery (running as user 1000).
+              BINDERY_DIR_MODE: "0755"
+              # Trust forwarded headers from the Envoy gateway pods on the
+              # cluster pod network.
+              BINDERY_TRUSTED_PROXY: "10.244.0.0/16"
+              # Renovate handles version updates, so skip the daily phone-home ping.
+              BINDERY_TELEMETRY_DISABLED: "true"
+            probes:
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: *port
+                  periodSeconds: 5
+                  failureThreshold: 30
+              # Readiness checks the database connection (which has a 2-second
+              # internal limit, so timeoutSeconds must be higher); liveness stays
+              # on the lightweight health endpoint so a slow write never restarts
+              # the pod.
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/v1/health/ready
+                    port: *port
+                  periodSeconds: 10
+                  timeoutSeconds: 3
+                  failureThreshold: 3
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/v1/health
+                    port: *port
+                  initialDelaySeconds: 30
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+            resources:
+              requests:
+                cpu: 50m
+                memory: 128Mi
+              limits:
+                memory: 512Mi
+
+    service:
+      app:
+        controller: *app
+        ports:
+          http:
+            port: *port
+
+    serviceMonitor:
+      app:
+        service:
+          identifier: app
+        endpoints:
+          - port: http
+            path: /metrics
+            interval: 30s
+            scrapeTimeout: 10s
+
+    route:
+      app:
+        annotations:
+          # Envoy forward auth redirects unauthenticated requests to Authentik,
+          # so Gatus probes the in-cluster health endpoint directly.
+          gatus.home-operations.com/endpoint: |
+            url: http://bindery.books.svc.cluster.local:8787/api/v1/health
+        parentRefs:
+          - name: envoy-internal
+            namespace: networking
+            sectionName: https
+        hostnames:
+          - "bindery.${LOCAL_DOMAIN}"
+        rules:
+          - backendRefs:
+              - name: *app
+                port: *port
+
+    persistence:
+      config:
+        existingClaim: bindery-config
+        globalMounts:
+          - path: /config
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
+      # Mount the whole media share once so downloads, ebooks, BookOrbit's dock,
+      # and audiobooks share one filesystem and hardlinks work across all of them.
+      data:
+        type: nfs
+        server: ${TRUENAS_IP}
+        path: /mnt/STORAGE-01/Media-Storage
+        globalMounts:
+          - path: /data

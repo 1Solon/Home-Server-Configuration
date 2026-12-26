@@ -73,6 +73,17 @@ spec:
               # Covers the whole cluster pod network so Envoy's forwarded headers
               # are trusted; restrict pod access before ever enabling proxy auth.
               BINDERY_TRUSTED_PROXY: "10.244.0.0/16"
+              # Native Authentik OIDC SSO; client secret stays in ExternalSecret
+              # rather than the SQLite database, pinned to the bindery issuer.
+              BINDERY_OIDC_REDIRECT_BASE_URL: "https://bindery.${LOCAL_DOMAIN}"
+              BINDERY_OIDC_ADMIN_GROUP: "authentik Admins"
+              BINDERY_OIDC_EMAIL_LINK: "true"
+              BINDERY_OIDC_AUTHENTIK_ISSUER: "https://sso.${REMOTE_DOMAIN}/application/o/bindery/"
+              BINDERY_OIDC_AUTHENTIK_CLIENT_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: bindery-secret
+                    key: BINDERY_OIDC_AUTHENTIK_CLIENT_SECRET
               # Renovate handles version updates, so skip the daily phone-home ping.
               BINDERY_TELEMETRY_DISABLED: "true"
             probes:
@@ -140,8 +151,7 @@ spec:
     route:
       app:
         annotations:
-          # Envoy forward auth redirects unauthenticated requests to Authentik,
-          # so Gatus probes the in-cluster health endpoint directly.
+          # Probe the unauthenticated health endpoint directly in-cluster.
           gatus.home-operations.com/endpoint: |
             url: http://bindery.books.svc.cluster.local:8787/api/v1/health
         parentRefs:

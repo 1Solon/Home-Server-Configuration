@@ -59,6 +59,7 @@ spec:
               tag: 6.0.1@sha256:faf2fd8564c99a9e77b005132de79c2632e14972926d5bb69def813c7d108110
             env:
               TZ: "${TZ}"
+              IS_SLP_MODDING_ENABLED: "true"
             probes:
               # Allow up to 15 minutes for the initial SteamCMD install before failing startup.
               startup:

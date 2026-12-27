@@ -38,6 +38,10 @@ spec:
       imageRegistry: mirror.gcr.io
     config:
       envoyGateway:
+        extensionApis:
+          # Needed for Envoy Backend resources, such as proxying HTTPS apps that
+          # serve their own self-signed certificates.
+          enableBackend: true
         provider:
           type: Kubernetes
           kubernetes:

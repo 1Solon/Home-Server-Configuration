@@ -38,8 +38,12 @@ spec:
       value: "false"
     - name: UNIFI_POLICY_DELETE
       value: "false"
-    # Allows client edits such as fixed IPs / DHCP reservations.
+    # Allows client edits such as fixed IPs / DHCP reservations, plus port forwarding.
     - name: UNIFI_POLICY_NETWORK_CLIENTS_UPDATE
+      value: "true"
+    - name: UNIFI_POLICY_NETWORK_PORT_FORWARDS_CREATE
+      value: "true"
+    - name: UNIFI_POLICY_NETWORK_PORT_FORWARDS_DELETE
       value: "true"
     - name: UNIFI_TOOL_PERMISSION_MODE
       value: confirm

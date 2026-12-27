@@ -1,0 +1,14 @@
+---
+# yaml-language-server: $schema=https://kube-schemas.pages.dev/gateway.envoyproxy.io/backend_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: Backend
+metadata:
+  name: stationeers
+spec:
+  type: KubernetesService
+  kubernetesService:
+    name: stationeers-webui
+    port: 8443
+  tls:
+    # StationeersServerUI always serves HTTPS with its own self-signed certificate.
+    insecureSkipVerify: true

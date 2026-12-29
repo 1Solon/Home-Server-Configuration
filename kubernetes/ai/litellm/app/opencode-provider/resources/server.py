@@ -337,10 +337,17 @@ def build_models(litellm_items: list[dict], spark_models: dict[str, dict]) -> di
         spark_caps = (spark_entry or {}).get("capabilities") or {}
         spark_reasoning = (spark_entry or {}).get("reasoning")
         tool_call = bool(info.get("supports_function_calling", True))
-        vision = bool(spark_caps.get("vision") if spark_entry else info.get("supports_vision", False))
+        vision = bool(
+            spark_caps.get("vision")
+            if spark_entry and "vision" in spark_caps
+            else info.get("supports_vision", False)
+        )
+        spark_has_reasoning = "reasoning" in spark_caps or (
+            isinstance(spark_reasoning, dict) and bool(spark_reasoning.get("supported_efforts"))
+        )
         reasoning = bool(
             (spark_caps.get("reasoning") or (isinstance(spark_reasoning, dict) and spark_reasoning.get("supported_efforts")))
-            if spark_entry
+            if spark_entry and spark_has_reasoning
             else info.get("supports_reasoning", False)
         )
 

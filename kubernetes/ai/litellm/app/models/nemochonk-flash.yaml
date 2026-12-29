@@ -2,17 +2,21 @@
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
-  name: deepseek-v4.1-flash
+  name: nemochonk-flash
 spec:
-  modelName: deepseek-v4.1-flash
+  modelName: nemochonk-flash
   params:
-    model: openai/DeepSeek-V4.1-Flash-1214
+    model: openai/NemoChonk-Flash-422B-FITQ2-3.5bpw
     # kubernetes/ai/dgx-spark: a selectorless Service pointing at the Spark head.
     apiBase: http://dgx-spark.ai.svc.cluster.local:8888/v1
     # The engine has no auth and ignores this; the OpenAI client needs a value.
     apiKeyRef:
       name: litellm-secret
       key: DGX_SPARK_API_KEY
+    # nemochonk-engine returns HTTP 400 for response_format types other than "text".
+    additional:
+      additional_drop_params:
+        - response_format
   info:
     mode: chat
     maxInputTokens: 1048576
@@ -21,3 +25,9 @@ spec:
     extra:
       input_cost_per_token: 0
       output_cost_per_token: 0
+      supports_reasoning: true
+      reasoning_effort_levels:
+        - none
+        - low
+        - high
+        - max

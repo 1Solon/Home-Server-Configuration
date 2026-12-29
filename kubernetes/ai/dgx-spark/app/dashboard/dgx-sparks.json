@@ -250,6 +250,17 @@
           "refId": "A",
           "instant": true,
           "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "nemochonk_max_slots{job=\"tensorfold\"}",
+          "legendFormat": "{{model_name}} \u00b7 nemochonk-engine",
+          "refId": "B",
+          "instant": true,
+          "range": false
         }
       ],
       "fieldConfig": {
@@ -372,7 +383,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "tensorfold:requests_running{job=\"tensorfold\"}",
+          "expr": "tensorfold:requests_running{job=\"tensorfold\"} or vllm:num_requests_running{job=\"tensorfold\"}",
           "legendFormat": "running",
           "refId": "A",
           "instant": true,
@@ -383,7 +394,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "tensorfold:requests_waiting{job=\"tensorfold\"}",
+          "expr": "tensorfold:requests_waiting{job=\"tensorfold\"} or vllm:num_requests_waiting{job=\"tensorfold\"}",
           "legendFormat": "waiting",
           "refId": "B",
           "instant": true,
@@ -446,7 +457,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "tensorfold:lanes_free{job=\"tensorfold\"}",
+          "expr": "tensorfold:lanes_free{job=\"tensorfold\"} or (nemochonk_max_slots{job=\"tensorfold\"} - vllm:num_requests_running{job=\"tensorfold\"})",
           "legendFormat": "free",
           "refId": "A",
           "instant": true,
@@ -457,7 +468,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "tensorfold:lanes{job=\"tensorfold\"}",
+          "expr": "tensorfold:lanes{job=\"tensorfold\"} or nemochonk_max_slots{job=\"tensorfold\"}",
           "legendFormat": "lanes",
           "refId": "B",
           "instant": true,
@@ -592,7 +603,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(rate(tensorfold:scheduler_tokens_total{job=\"tensorfold\",mode=\"decode\"}[$__rate_interval]))",
+          "expr": "sum(rate(tensorfold:scheduler_tokens_total{job=\"tensorfold\",mode=\"decode\"}[$__rate_interval])) or sum(rate(vllm:generation_tokens_total{job=\"tensorfold\"}[$__rate_interval]))",
           "legendFormat": "__auto",
           "refId": "A",
           "instant": true,
@@ -656,7 +667,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(rate(tensorfold:scheduler_tokens_total{job=\"tensorfold\",mode=\"prefill_compute\"}[$__rate_interval]))",
+          "expr": "sum(rate(tensorfold:scheduler_tokens_total{job=\"tensorfold\",mode=\"prefill_compute\"}[$__rate_interval])) or sum(rate(vllm:prompt_tokens_total{job=\"tensorfold\"}[$__rate_interval]))",
           "legendFormat": "__auto",
           "refId": "A",
           "instant": true,
@@ -720,7 +731,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(increase(tensorfold:prompt_tokens_cached_total{job=\"tensorfold\"}[24h])) / sum(increase(tensorfold:prompt_tokens_total{job=\"tensorfold\"}[24h]))",
+          "expr": "(sum(increase(tensorfold:prompt_tokens_cached_total{job=\"tensorfold\"}[24h])) / sum(increase(tensorfold:prompt_tokens_total{job=\"tensorfold\"}[24h]))) or (sum(increase(nemochonk_prompt_tokens_cached_total{job=\"tensorfold\"}[24h])) / sum(increase(vllm:prompt_tokens_total{job=\"tensorfold\"}[24h])))",
           "legendFormat": "__auto",
           "refId": "A",
           "instant": true,
@@ -848,7 +859,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(increase(tensorfold:generation_tokens_total{job=\"tensorfold\"}[24h]))",
+          "expr": "sum(increase(tensorfold:generation_tokens_total{job=\"tensorfold\"}[24h])) or sum(increase(vllm:generation_tokens_total{job=\"tensorfold\"}[24h]))",
           "legendFormat": "__auto",
           "refId": "A",
           "instant": true,
@@ -993,7 +1004,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(rate(tensorfold:scheduler_tokens_total{job=\"tensorfold\",mode=\"decode\"}[$__rate_interval]))",
+          "expr": "sum(rate(tensorfold:scheduler_tokens_total{job=\"tensorfold\",mode=\"decode\"}[$__rate_interval])) or sum(rate(vllm:generation_tokens_total{job=\"tensorfold\"}[$__rate_interval]))",
           "legendFormat": "decode",
           "refId": "A"
         },
@@ -1002,7 +1013,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(rate(tensorfold:scheduler_tokens_total{job=\"tensorfold\",mode=\"prefill_compute\"}[$__rate_interval]))",
+          "expr": "sum(rate(tensorfold:scheduler_tokens_total{job=\"tensorfold\",mode=\"prefill_compute\"}[$__rate_interval])) or sum(rate(vllm:prompt_tokens_total{job=\"tensorfold\"}[$__rate_interval]))",
           "legendFormat": "prefill (computed)",
           "refId": "B"
         },
@@ -1011,7 +1022,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(rate(tensorfold:scheduler_tokens_total{job=\"tensorfold\",mode=\"prefill_cache\"}[$__rate_interval]))",
+          "expr": "sum(rate(tensorfold:scheduler_tokens_total{job=\"tensorfold\",mode=\"prefill_cache\"}[$__rate_interval])) or sum(rate(nemochonk_prompt_tokens_cached_total{job=\"tensorfold\"}[$__rate_interval]))",
           "legendFormat": "prefill (from cache)",
           "refId": "C"
         }
@@ -1087,7 +1098,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "tensorfold:requests_running{job=\"tensorfold\"}",
+          "expr": "tensorfold:requests_running{job=\"tensorfold\"} or vllm:num_requests_running{job=\"tensorfold\"}",
           "legendFormat": "running",
           "refId": "A"
         },
@@ -1096,7 +1107,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "tensorfold:requests_waiting{job=\"tensorfold\"}",
+          "expr": "tensorfold:requests_waiting{job=\"tensorfold\"} or vllm:num_requests_waiting{job=\"tensorfold\"}",
           "legendFormat": "waiting",
           "refId": "B"
         },
@@ -1248,7 +1259,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(rate(tensorfold:mtp_accepted_total{job=\"tensorfold\"}[$__rate_interval])) / sum(rate(tensorfold:mtp_drafted_total{job=\"tensorfold\"}[$__rate_interval]))",
+          "expr": "(sum(rate(tensorfold:mtp_accepted_total{job=\"tensorfold\"}[$__rate_interval])) / sum(rate(tensorfold:mtp_drafted_total{job=\"tensorfold\"}[$__rate_interval]))) or (sum(rate(nemochonk_mtp_accepted_total{job=\"tensorfold\"}[$__rate_interval])) / sum(rate(nemochonk_mtp_drafted_total{job=\"tensorfold\"}[$__rate_interval])))",
           "legendFormat": "accepted",
           "refId": "A"
         }
@@ -1758,7 +1769,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(rate(tensorfold:prompt_tokens_cached_total{job=\"tensorfold\"}[1h])) / sum(rate(tensorfold:prompt_tokens_total{job=\"tensorfold\"}[1h]))",
+          "expr": "(sum(rate(tensorfold:prompt_tokens_cached_total{job=\"tensorfold\"}[1h])) / sum(rate(tensorfold:prompt_tokens_total{job=\"tensorfold\"}[1h]))) or (sum(rate(nemochonk_prompt_tokens_cached_total{job=\"tensorfold\"}[1h])) / sum(rate(vllm:prompt_tokens_total{job=\"tensorfold\"}[1h])))",
           "legendFormat": "hit ratio (1h)",
           "refId": "A"
         }
@@ -2005,7 +2016,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max(tensorfold:kv_cache_usage_ratio{job=\"tensorfold\"})",
+          "expr": "max(tensorfold:kv_cache_usage_ratio{job=\"tensorfold\"}) or max(vllm:gpu_cache_usage_perc{job=\"tensorfold\"})",
           "legendFormat": "fullest stream",
           "refId": "A"
         }

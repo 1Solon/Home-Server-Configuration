@@ -39,7 +39,7 @@ spec:
           app:
             image:
               repository: ghcr.io/jo-inc/camofox-browser
-              tag: 1.20.0@sha256:419a8b16522e2d043a2f55e49795b7119ccf4b1697840fc8189032a316a19b58
+              tag: 1.21.0@sha256:b7681a6e1ab64f06a2a6895713d369bb99dbb5662e6dc12e6dc391deb35e5dc3
             env:
               TZ: "${TZ}"
               # Upstream enables GitHub crash telemetry by default; keep it off.
